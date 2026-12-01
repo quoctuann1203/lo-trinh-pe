@@ -1,6 +1,6 @@
 # Lộ trình Full Stack Developer
 
-Web app học theo lộ trình 52 tuần để trở thành full-stack developer, bám theo [roadmap Full Stack của roadmap.sh](https://roadmap.sh/full-stack). Năm giai đoạn: backend với Node.js và PostgreSQL (Node.js, PostgreSQL, RESTful API, JWT, Redis), nền tảng web (HTML, CSS, JavaScript, npm, Git, GitHub), React và Tailwind cùng một ứng dụng hoàn chỉnh, DevOps (Linux, AWS, Monit, GitHub Actions, Ansible, Terraform), và ôn tập đi làm. Các checkpoint dự án của roadmap.sh được gắn nhãn trên từng tuần. Lộ trình gắn công cụ thu học phí cho giáo viên làm dự án hoàn chỉnh, và có thêm vài tuần về sản phẩm (người dùng thật, analytics, phỏng vấn người dùng). Trang `/ban-do` là bản đồ kiểu roadmap.sh: mỗi chủ đề có mô tả, link học lấy từ roadmap.sh và ô để đánh dấu đã xong. Trang chủ là bản đồ lộ trình 52 tuần; hiện đã soạn tuần 1 tới 5. Mỗi tuần có kế hoạch bốn buổi và 8 chủ đề. Mỗi chủ đề có video phát ngay trong trang, phần giải thích từ gốc, các lỗi hay nhầm, và câu hỏi phỏng vấn kèm cách trả lời.
+Web app học theo lộ trình 52 tuần để trở thành full-stack developer, bám theo [roadmap Full Stack của roadmap.sh](https://roadmap.sh/full-stack). Năm giai đoạn: backend với Node.js và PostgreSQL (Node.js, PostgreSQL, RESTful API, JWT, Redis), nền tảng web (HTML, CSS, JavaScript, npm, Git, GitHub), React và Tailwind cùng một ứng dụng hoàn chỉnh, DevOps (Linux, AWS, Monit, GitHub Actions, Ansible, Terraform), và ôn tập đi làm. Các checkpoint dự án của roadmap.sh được gắn nhãn trên từng tuần. Lộ trình gắn công cụ thu học phí cho giáo viên làm dự án hoàn chỉnh, và có thêm vài tuần về sản phẩm (người dùng thật, analytics, phỏng vấn người dùng). Trang `/ban-do` là bản đồ kiểu roadmap.sh: mỗi chủ đề có mô tả, link học lấy từ roadmap.sh và ô để đánh dấu đã xong. Trang chủ là bản đồ lộ trình 52 tuần; hiện đã soạn tuần 1 tới 6. Mỗi tuần có kế hoạch bốn buổi và 8 chủ đề. Mỗi chủ đề có video phát ngay trong trang, phần giải thích từ gốc, các lỗi hay nhầm, câu hỏi phỏng vấn kèm cách trả lời, và một bộ trắc nghiệm ôn tập có giải thích từng câu. Trang `/on-tap` trộn câu trắc nghiệm của nhiều tuần để ôn lại, ưu tiên được chủ đề còn điểm thấp.
 
 ## Chạy trên máy
 
@@ -39,6 +39,7 @@ src/
   app/
     page.tsx                       ← trang chủ: bản đồ lộ trình 52 tuần
     ban-do/page.tsx                ← bản đồ Full Stack: chủ đề roadmap.sh, link học, đánh dấu đã xong
+    on-tap/page.tsx                ← ôn tập: trộn câu trắc nghiệm của các tuần đã chọn
     tuan/[week]/page.tsx           ← tổng quan tuần: mục tiêu, bốn buổi
     tuan/[week]/[topic]/page.tsx   ← trang một chủ đề
   components/
@@ -46,24 +47,29 @@ src/
     Sidebar.tsx                    ← mục lục, tiến độ, chọn tuần
     ProgressControls.tsx           ← nút "đã hiểu", checklist mục tiêu
     FullStackMap.tsx               ← các ô chủ đề và bảng chi tiết của trang bản đồ
+    Quiz.tsx                       ← trắc nghiệm: chọn là thấy giải thích, lưu điểm cao nhất
+    QuizReview.tsx                 ← chọn tuần, số câu, rồi làm một bộ câu hỏi trộn
   content/
-    types.ts                       ← kiểu dữ liệu Week, Topic, Video, Session
+    types.ts                       ← kiểu dữ liệu Week, Topic, Video, Session, QuizQuestion
     roadmap.ts                     ← 5 giai đoạn, 52 tuần và checkpoint theo roadmap.sh
     fullstack-map.ts               ← chủ đề, mô tả và link học của trang bản đồ
-    week-1.ts … week-5.ts          ← danh sách chủ đề, video, kế hoạch buổi
+    week-1.ts … week-6.ts          ← danh sách chủ đề, video, kế hoạch buổi
     week-N/*.html                  ← phần giải thích chi tiết của từng chủ đề
+    week-N/quiz.ts                 ← trắc nghiệm của 8 chủ đề trong tuần
   lib/
     content.ts                     ← đọc nội dung lúc build
     content.test.ts                ← test kiểm tra nội dung không thiếu, không sai
-    progress.ts                    ← tiến độ học lưu trong localStorage
+    progress.ts                    ← tiến độ học và điểm trắc nghiệm, lưu trong localStorage
+    quiz.ts                        ← đảo thứ tự đáp án, giống nhau ở server và trình duyệt
 ```
 
 ## Thêm một tuần mới
 
-1. Tạo `src/content/week-6.ts` theo mẫu `week-5.ts`: 8 chủ đề, bốn buổi, mục tiêu.
-2. Tạo thư mục `src/content/week-6/` với một file `<slug>.html` cho mỗi chủ đề.
-3. Thêm `week6` vào mảng `weeks` trong `src/lib/content.ts`.
-4. Chạy `npm run test:run`. Test sẽ báo nếu thiếu file nội dung, mã video sai định dạng, hay buổi học trỏ tới chủ đề không tồn tại.
+1. Tạo `src/content/week-7.ts` theo mẫu `week-6.ts`: 8 chủ đề, bốn buổi, mục tiêu.
+2. Tạo thư mục `src/content/week-7/` với một file `<slug>.html` cho mỗi chủ đề.
+3. Tạo `src/content/week-7/quiz.ts` theo mẫu `week-6/quiz.ts`: ít nhất 5 câu cho mỗi chủ đề.
+4. Thêm `week7` vào mảng `weeks` và `quiz7` vào `quizzes` trong `src/lib/content.ts`.
+5. Chạy `npm run test:run`. Test sẽ báo nếu thiếu file nội dung, mã video sai định dạng, buổi học trỏ tới chủ đề không tồn tại, hay trắc nghiệm thiếu câu hoặc sai quy tắc.
 
 ### Khung một chủ đề
 
@@ -83,6 +89,15 @@ Mỗi file `week-N/<slug>.html` đi theo đúng thứ tự này, để người 
 | `<div class="recap">` Nhớ 3 ý | Ba ý chính của bài |
 
 Test kiểm mọi chủ đề có đủ các phần trên. Mẫu: `src/content/week-1/hono.html`.
+
+### Trắc nghiệm
+
+Mỗi câu là `{ q, correct, wrong, explain }`. Đáp án đúng viết riêng ở `correct`; lúc hiển thị, các lựa chọn được đảo thứ tự theo nội dung câu hỏi, nên người viết không phải lo vị trí. Test kiểm:
+
+- Mỗi chủ đề ít nhất 5 câu, 2–3 đáp án sai, không trùng nhau, có giải thích.
+- Không dùng "Tất cả đều đúng" hay "Cả A và B": thứ tự đáp án bị đảo nên những câu đó vô nghĩa.
+- Đáp án đúng không được là câu dài nhất ở quá 40% số câu của một chủ đề, nếu không người học đoán theo độ dài. Viết đáp án sai cho cụ thể như đáp án đúng, mỗi cái là một hiểu nhầm có thật.
+- Chỉ dùng thẻ `<code>`, `<strong>`, `<em>`, `<br>`; dấu `<` trong code viết `&lt;`.
 
 Mã video là 11 ký tự sau `v=` trong link YouTube. Nếu chủ sở hữu tắt chế độ nhúng, video sẽ không phát trong trang. Khi đó dùng link "Mở trên YouTube" ngay dưới khung video, hoặc thay bằng video khác.
 

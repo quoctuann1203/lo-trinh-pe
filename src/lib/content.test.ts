@@ -2,7 +2,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { markComments, weeks } from './content';
+import { markComments, quizzes, weeks } from './content';
+
+const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '_').trim();
 
 describe.each(weeks.map((w) => [w.number, w] as const))('tuần %i', (_n, week) => {
   test('có đúng 8 chủ đề, slug không trùng', () => {
@@ -45,6 +47,35 @@ describe.each(weeks.map((w) => [w.number, w] as const))('tuần %i', (_n, week) 
   test('mỗi buổi chỉ trỏ tới chủ đề có thật', () => {
     const slugs = new Set(week.topics.map((t) => t.slug));
     for (const s of week.sessions) for (const r of s.read) expect(slugs.has(r)).toBe(true);
+  });
+
+  // Trắc nghiệm: mỗi chủ đề ít nhất 5 câu, đáp án không trùng, có giải thích.
+  test('trắc nghiệm chỉ trỏ tới chủ đề có thật', () => {
+    const slugs = week.topics.map((t) => t.slug).sort();
+    expect(Object.keys(quizzes[week.number] ?? {}).sort()).toEqual(slugs);
+  });
+
+  test.each(week.topics.map((t) => [t.slug] as const))('trắc nghiệm của %s đủ câu và hợp lệ', (slug) => {
+    const qs = quizzes[week.number][slug];
+    expect(qs.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(qs.map((q) => text(q.q))).size, 'câu hỏi trùng nhau').toBe(qs.length);
+    let longest = 0;
+    for (const q of qs) {
+      const options = [q.correct, ...q.wrong];
+      expect(q.wrong.length, q.q).toBeGreaterThanOrEqual(2);
+      expect(q.wrong.length, q.q).toBeLessThanOrEqual(3);
+      expect(new Set(options.map(text)).size, `đáp án trùng: ${q.q}`).toBe(options.length);
+      for (const s of [q.q, q.explain, ...options]) {
+        expect(text(s).length, `chuỗi rỗng trong: ${q.q}`).toBeGreaterThan(0);
+        // Dấu < trong code phải viết &lt;, chỉ cho phép vài thẻ nội tuyến.
+        expect(s, `thẻ HTML lạ hoặc < chưa escape: ${s}`).not.toMatch(/<(?!\/?(code|strong|em|br)\b)/);
+        expect(s, `"Tất cả" hay "Cả A và B" làm đáp án: ${s}`).not.toMatch(/^(Tất cả|Cả [A-D] và)/);
+      }
+      const lens = options.map((o) => text(o).length);
+      if (lens[0] > Math.max(...lens.slice(1))) longest++;
+    }
+    // Đáp án đúng không được hay là câu dài nhất, nếu không người học đoán theo độ dài.
+    expect(longest, 'đáp án đúng dài nhất ở quá nhiều câu').toBeLessThanOrEqual(Math.floor(qs.length * 0.4));
   });
 
   test('có đủ bốn buổi Thứ Ba, Thứ Năm, Thứ Bảy, Chủ nhật', () => {

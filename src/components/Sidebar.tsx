@@ -23,6 +23,7 @@ export function Sidebar({ week, available, total }: { week: NavWeek; available: 
         <label htmlFor="m-select">Đang học</label>
         <select id="m-select" value={pathname} onChange={(e) => router.push(e.target.value)}>
           <option value="/">Về lộ trình 52 tuần</option>
+          <option value={`/on-tap?tuan=${week.number}`}>Ôn tập trắc nghiệm tuần {week.number}</option>
           {available.map((w) => (
             <option key={`w${w}`} value={`/tuan/${w}`} hidden={w === week.number}>
               Chuyển sang tuần {w}
@@ -72,7 +73,17 @@ export function Sidebar({ week, available, total }: { week: NavWeek; available: 
                   <span className="n">{it.n}</span>
                   <span>
                     {it.label}
-                    {it.day && <span className="day">Đọc trước {it.day}</span>}
+                    {it.day && (
+                      <span className="day">
+                        Đọc trước {it.day}
+                        {slug && progress.quiz[topicKey(week.number, slug)] && (
+                          <>
+                            {' · '}trắc nghiệm {progress.quiz[topicKey(week.number, slug)].best}/
+                            {progress.quiz[topicKey(week.number, slug)].total}
+                          </>
+                        )}
+                      </span>
+                    )}
                   </span>
                   <span className="tick" aria-hidden="true">
                     ✓
@@ -82,6 +93,9 @@ export function Sidebar({ week, available, total }: { week: NavWeek; available: 
             );
           })}
         </ol>
+        <Link className="toc-review" href={`/on-tap?tuan=${week.number}`}>
+          Ôn tập trắc nghiệm tuần {week.number}
+        </Link>
       </nav>
     </>
   );

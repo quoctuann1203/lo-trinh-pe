@@ -1,0 +1,179 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Test một CLI bằng cách chạy đúng file đó thành <strong>tiến trình con</strong> với <code>execFile</code>, như người dùng gõ trong terminal, rồi kiểm ba thứ: <strong>stdout</strong>, <strong>stderr</strong> và <strong>mã thoát</strong>. API bên ngoài được thay bằng một <strong>server HTTP giả</strong> chạy trên máy, nên test nhanh, không cần mạng, và kết quả lần nào cũng như nhau.</p>
+<p>Hình dung kiểm tra một máy bán nước. Bạn không tháo máy ra để kiểm từng bánh răng. Bạn bỏ tiền vào, bấm nút, rồi xem: có lon nước rơi ra không, màn hình báo gì, có trả tiền thừa không. Test CLI cũng vậy: đưa tham số vào, nhìn ba đầu ra.</p>
+</div>
+
+<h2>Vì sao test cả chương trình chứ không chỉ test hàm</h2>
+<p>Tuần 2 bạn test API bằng <code>app.request()</code>: gọi thẳng vào app, không qua mạng. Với CLI bạn cũng có thể import hàm <code>readOptions</code> rồi test nó. Nhưng những lỗi hay gặp nhất của CLI lại nằm ngoài các hàm đó:</p>
+<ul>
+<li>Lỗi in ra <code>console.log</code> thay vì <code>console.error</code>, làm bẩn stdout.</li>
+<li>Quên đặt <code>process.exitCode</code>, nên lỗi vẫn trả 0.</li>
+<li><code>--help</code> in ra rồi chương trình chạy tiếp và gọi mạng.</li>
+<li>Đổi tên một biến môi trường mà quên chỗ đọc nó.</li>
+</ul>
+<p>Chỉ chạy cả chương trình mới thấy được. Còn gọi GitHub thật trong test thì không được: test sẽ đỏ khi mất mạng, đỏ khi hết 10 lượt mỗi phút, và đỏ khi số sao thay đổi.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Tiến trình con (child process)</dt><dd>Một chương trình được chương trình khác khởi chạy. Test của bạn là tiến trình cha, CLI là tiến trình con.</dd>
+<dt><code>execFile</code></dt><dd>Chạy một file thực thi với mảng tham số, không đi qua shell, rồi trả về stdout và stderr khi nó kết thúc. Bọc bằng <code>promisify</code> để dùng <code>await</code>.</dd>
+<dt><code>exec</code></dt><dd>Giống <code>execFile</code> nhưng chạy cả câu lệnh qua shell. Tiện nhưng nguy hiểm khi ghép chuỗi có dữ liệu người dùng: cùng loại lỗi với SQL injection ở tuần 5.</dd>
+<dt><code>process.execPath</code></dt><dd>Đường dẫn tới chính file <code>node</code> đang chạy test. Dùng nó để tiến trình con chạy cùng phiên bản Node.</dd>
+<dt>Server giả (fake server)</dt><dd>Một server <code>node:http</code> chạy trong test, trả lời theo ý bạn: thành công, hết lượt, lỗi 500. CLI được trỏ vào nó qua biến môi trường.</dd>
+<dt>Cổng 0</dt><dd><code>server.listen(0)</code> bảo hệ điều hành chọn một cổng đang trống. Không bao giờ đụng cổng với app khác hay với test chạy song song.</dd>
+</dl>
+
+<h2>Một bài test CLI hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Trước mọi test</strong>, bật server giả trên cổng ngẫu nhiên, ghi lại địa chỉ.</li>
+<li><strong>Mỗi test</strong> đặt câu trả lời của server giả, rồi chạy CLI bằng <code>execFile</code> với biến môi trường <code>GH_API_URL</code> trỏ vào server giả.</li>
+<li><strong>Chờ CLI kết thúc</strong>, nhận stdout, stderr và mã thoát.</li>
+<li><strong>Kiểm</strong> cả ba, và nếu cần, kiểm luôn request mà server giả đã nhận.</li>
+<li><strong>Sau mọi test</strong>, tắt server giả.</li>
+</ol>
+
+<h2>Làm thử: execFile trả gì khi mã thoát khác 0</h2>
+<p>Chạy đoạn này trước để biết <code>execFile</code> cư xử ra sao:</p>
+<pre><code>// scripts/thu-exec.ts
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+const run = promisify(execFile);
+
+const ok = await run(process.execPath, ['-e', 'console.log("hi")']);
+console.log(ok);
+
+try {
+  await run(process.execPath, ['-e', 'console.log("out"); console.error("loi"); process.exitCode = 2']);
+} catch (err) {
+  const e = err as { code: number; stdout: string; stderr: string };
+  console.log('code', e.code, 'stdout', JSON.stringify(e.stdout), 'stderr', JSON.stringify(e.stderr));
+}</code></pre>
+<pre><code>{ stdout: 'hi\n', stderr: '' }
+code 2 stdout "out\n" stderr "loi\n"</code></pre>
+<p>Điều quan trọng: khi mã thoát khác 0, Promise bị <em>reject</em>. Lỗi đó vẫn mang đủ <code>stdout</code>, <code>stderr</code>, và mã thoát nằm ở <code>code</code>. Nên bạn bọc nó trong một hàm <code>run</code> luôn trả về cả ba, để test viết gọn.</p>
+
+<h2>Test gh-top</h2>
+<pre><code>// test/gh-top.test.ts
+import { execFile } from 'node:child_process';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+
+const exec = promisify(execFile);
+const CLI = path.join(import.meta.dirname, '..', 'src', 'gh-top.ts');
+
+let server: Server;
+let apiUrl = '';
+let lastQuery = '';
+let reply: { status: number; headers?: Record&lt;string, string&gt;; body: unknown } = { status: 200, body: { items: [] } };
+
+beforeAll(async () =&gt; {
+  server = createServer((req, res) =&gt; {
+    lastQuery = new URL(req.url ?? '/', 'http://x').searchParams.get('q') ?? '';
+    res.writeHead(reply.status, { 'content-type': 'application/json', ...reply.headers });
+    res.end(JSON.stringify(reply.body));
+  });
+  await new Promise&lt;void&gt;((resolve) =&gt; server.listen(0, '127.0.0.1', resolve));
+  apiUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() =&gt; new Promise&lt;void&gt;((resolve) =&gt; server.close(() =&gt; resolve())));
+
+/** Chạy CLI như người dùng gõ trong terminal. Không ném lỗi khi mã thoát khác 0. */
+async function run(...args: string[]) {
+  try {
+    const { stdout, stderr } = await exec('npx', ['tsx', CLI, ...args], {
+      env: { ...process.env, GH_API_URL: apiUrl, GITHUB_TOKEN: '' },
+    });
+    return { code: 0, stdout, stderr };
+  } catch (err) {
+    const e = err as { code: number; stdout: string; stderr: string };
+    return { code: e.code, stdout: e.stdout, stderr: e.stderr };
+  }
+}
+
+test('in bảng repo, mã thoát 0, không có lỗi', async () =&gt; {
+  reply = {
+    status: 200,
+    body: { items: [{ full_name: 'a/b', stargazers_count: 42, language: 'TypeScript', html_url: 'https://github.com/a/b' }] },
+  };
+  const r = await run('--from', '2026-11-01', '--to', '2026-11-30', '-l', 'TypeScript');
+  expect(r.code).toBe(0);
+  expect(r.stdout).toContain('a/b');
+  expect(r.stderr).not.toContain('gh-top:');
+  expect(lastQuery).toBe('created:2026-11-01..2026-11-30 language:TypeScript');
+});
+
+test('ngày sai: mã thoát 2, lỗi ở stderr, stdout trống', async () =&gt; {
+  const r = await run('--from', 'hom-qua', '--to', '2026-11-30');
+  expect(r.code).toBe(2);
+  expect(r.stdout).toBe('');
+  expect(r.stderr).toContain('YYYY-MM-DD');
+});
+
+test('bị giới hạn: mã thoát 1 và nói rõ phải chờ', async () =&gt; {
+  const reset = String(Math.floor(Date.now() / 1000) + 30);
+  reply = { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset }, body: { message: 'rate limit' } };
+  const r = await run('--from', '2026-11-01', '--to', '2026-11-30');
+  expect(r.code).toBe(1);
+  expect(r.stderr).toMatch(/Thử lại sau \d+ giây/);
+});
+
+test('--json in JSON đọc được', async () =&gt; {
+  reply = { status: 200, body: { items: [] } };
+  const r = await run('--from', '2026-11-01', '--to', '2026-11-30', '--json');
+  expect(JSON.parse(r.stdout)).toEqual([]);
+});</code></pre>
+<pre><code>$ npx vitest run test/gh-top.test.ts
+ ✓ test/gh-top.test.ts (4 tests)
+ Test Files  1 passed (1)
+      Tests  4 passed (4)</code></pre>
+<p>Tắt Wi-Fi rồi chạy lại: vẫn xanh. Đó là cách bạn biết test không lén gọi GitHub thật.</p>
+<p>Vài chi tiết:</p>
+<ul>
+<li><strong><code>lastQuery</code></strong> kiểm luôn request CLI gửi đi. Test đầu chứng minh <code>-l TypeScript</code> thật sự tới được GitHub, không chỉ là bảng in ra đúng.</li>
+<li><strong><code>GITHUB_TOKEN: ''</code></strong> xoá token có thể đang có trong máy bạn, để test chạy giống nhau trên mọi máy và token thật không bao giờ bị gửi tới server giả.</li>
+<li><strong>Chạy qua <code>npx tsx</code></strong> tốn khoảng nửa giây mỗi lần. Với Node 22.18 trở lên, Node chạy thẳng được file <code>.ts</code>: đổi thành <code>exec(process.execPath, [CLI, ...args])</code> để nhanh hơn. Khi đó Node có thể in một cảnh báo ra stderr, nên test kiểm <code>not.toContain('gh-top:')</code> thay vì đòi stderr phải rỗng.</li>
+<li><strong>Test chạy chậm hơn test hàm</strong>, vì mỗi lần là một tiến trình mới. Vài chục test CLI là ổn. Logic phức tạp như phân loại khoản đóng thì test thẳng hàm, như bạn sẽ làm hôm Thứ Bảy.</li>
+</ul>
+
+<h2>Dùng trong hocphi</h2>
+<p>Lệnh <code>doi-soat</code> có hai lớp test:</p>
+<ul>
+<li><strong>Test hàm</strong> cho <code>parseAmount</code>, <code>findInvoiceId</code> và <code>reconcile</code> với một hàm tra hoá đơn giả. Nhanh, nhiều trường hợp.</li>
+<li><strong>Một vài test CLI</strong> chạy <code>scripts/doi-soat.ts</code> trên database <code>hocphi_test</code> của tuần 5 với file mẫu 9 dòng: kiểm mã thoát, số dòng mỗi loại trên stdout, và chạy <code>--apply</code> hai lần thì số khoản đóng không đổi.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Test CLI thì gọi API thật mới chắc."</span><span class="fix">Test gọi mạng đỏ khi mất mạng, khi hết lượt, khi dữ liệu đổi. Dùng server giả cho mọi lần chạy, và thử tay với API thật trước khi phát hành.</span></p>
+  <p><span class="wrong">"Dùng exec('node cli.ts ' + args) cho gọn."</span><span class="fix">exec chạy qua shell, nên tham số có dấu cách hay dấu chấm phẩy bị shell hiểu sai, hoặc thành lệnh khác. execFile nhận mảng tham số, không qua shell.</span></p>
+  <p><span class="wrong">"execFile reject nghĩa là CLI bị lỗi."</span><span class="fix">Nó reject mỗi khi mã thoát khác 0, kể cả khi đó là hành vi đúng như test 'ngày sai trả mã 2'. Bọc lại để luôn nhận code, stdout, stderr.</span></p>
+  <p><span class="wrong">"Cho server giả nghe cổng 3001 cố định là được."</span><span class="fix">Cổng có thể đang bị app khác dùng, và hai file test chạy song song sẽ tranh nhau. listen(0) để hệ điều hành chọn cổng trống.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Làm sao chắc chắn test của bạn không gọi GitHub thật?</summary><div><p>Trỏ <code>GH_API_URL</code> vào server giả, xoá <code>GITHUB_TOKEN</code> trong môi trường của tiến trình con, rồi tắt mạng và chạy test. Vẫn xanh nghĩa là không có gì đi ra ngoài.</p></div></details>
+<details><summary>CLI trả mã 2. <code>await exec(...)</code> trả về hay ném lỗi? Lấy stdout ở đâu?</summary><div><p>Ném lỗi (reject). Lỗi đó có <code>code</code> là 2, cùng <code>stdout</code> và <code>stderr</code>.</p></div></details>
+<details><summary>Vì sao nên kiểm cả request mà server giả nhận được?</summary><div><p>Vì bảng in ra đúng chưa chắc CLI đã gửi đúng điều kiện tìm. Kiểm <code>q</code> chứng minh các cờ như <code>--language</code> thật sự đi tới API.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Bạn test một công cụ dòng lệnh thế nào?</summary><div><p>Hai lớp. Logic chính tôi tách thành hàm và test thẳng, nhanh và nhiều trường hợp. Rồi vài test đầu cuối chạy chính file CLI bằng <code>execFile</code>, kiểm stdout, stderr và mã thoát, vì đó là giao diện mà người dùng và các script khác dựa vào. Phụ thuộc bên ngoài như API được thay bằng server HTTP giả trên cổng ngẫu nhiên, trỏ vào qua biến môi trường, nên test không cần mạng.</p></div></details>
+  <details><summary><code>exec</code> và <code>execFile</code> khác nhau thế nào?</summary><div><p><code>exec</code> chạy một chuỗi lệnh qua shell, nên dấu cách, dấu nháy, <code>;</code> và <code>$()</code> đều được shell diễn giải. Ghép dữ liệu người dùng vào đó là lỗ hổng command injection. <code>execFile</code> chạy thẳng một file với mảng tham số, không qua shell, nên mỗi tham số đến nơi nguyên vẹn. Tôi mặc định dùng <code>execFile</code> hoặc <code>spawn</code>.</p></div></details>
+  <details><summary>Bạn giả lập API bên ngoài trong test thế nào? Vì sao không mock fetch?</summary><div><p>Tôi bật một server <code>node:http</code> trên cổng 0 và trỏ code vào nó. Nhờ vậy code thật sự gửi HTTP: header, query string, timeout, cách đọc status đều được kiểm. Mock <code>fetch</code> nhanh hơn nhưng chỉ dùng được khi test chạy cùng tiến trình, và dễ thành test chính cái mock. Với test CLI chạy ở tiến trình con thì mock không với tới được, nên server giả là cách duy nhất.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Chạy CLI bằng <code>execFile</code>, kiểm đủ stdout, stderr và mã thoát. Bọc lại vì mã khác 0 làm Promise reject.</li>
+<li>Thay API thật bằng server giả trên cổng 0, trỏ vào qua biến môi trường. Tắt mạng mà test vẫn xanh.</li>
+<li>Logic phức tạp test bằng hàm, giao diện dòng lệnh test bằng vài test chạy cả chương trình.</li>
+</ol>
+</div>

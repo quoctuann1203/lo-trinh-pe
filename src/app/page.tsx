@@ -27,6 +27,9 @@ export default function Roadmap() {
           <Link className="btn ghost" href="/ban-do">
             Bản đồ Full Stack: đánh dấu từng chủ đề
           </Link>
+          <Link className="btn ghost" href="/on-tap">
+            Ôn tập trắc nghiệm
+          </Link>
         </div>
         <OverallProgress weeks={ready} mapTotal={mapSections.reduce((n, s) => n + s.nodes.length, 0)} />
       </header>

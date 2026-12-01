@@ -1,0 +1,206 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><code>gh-top</code> nhận hai ngày, gọi API tìm kiếm của GitHub bằng <code>fetch</code>, rồi in các repo được tạo trong khoảng đó, nhiều sao nhất trước. Đây là checkpoint CLI Apps của roadmap.sh, và nó ghép mọi thứ của tuần: tham số, HTTP, JSON, lỗi mạng, giới hạn lượt gọi, stdout và mã thoát.</p>
+<p>Hình dung bạn gọi điện cho tổng đài hỏi thông tin. Bạn phải nói rõ câu hỏi, chờ có giới hạn, chuẩn bị cho chuyện máy bận hay tổng đài báo "hôm nay bạn đã hỏi quá nhiều lần, gọi lại sau 30 giây". Gọi một API bên ngoài cũng phải tính đủ các trường hợp đó.</p>
+</div>
+
+<h2>Vì sao gọi API từ CLI cần cẩn thận</h2>
+<p>Bản đầu tiên ai cũng viết:</p>
+<pre><code>const res = await fetch(`https://api.github.com/search/repositories?q=created:${from}..${to}&amp;sort=stars`);
+const data = await res.json();
+for (const r of data.items) console.log(r.full_name);</code></pre>
+<p>Nó chạy được lần đầu. Rồi bạn chạy thêm mười lần để thử, và lần thứ mười một in ra <code>TypeError: data.items is not iterable</code>. Lý do: GitHub chỉ cho tìm kiếm 10 lần mỗi phút nếu không có token, và lần thứ mười một nhận về mã 403 kèm JSON báo lỗi, không có <code>items</code>. <code>fetch</code> không ném lỗi khi nhận 403 hay 500: nó chỉ ném khi không kết nối được. Và nếu mạng treo, chương trình đứng chờ mãi vì không có giới hạn thời gian.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt><code>fetch</code></dt><dd>Hàm gọi HTTP có sẵn trong Node 18 trở lên, giống trong trình duyệt. Trả về <code>Response</code> có <code>status</code>, <code>ok</code>, <code>headers</code>, <code>json()</code>.</dd>
+<dt><code>res.ok</code></dt><dd><code>true</code> khi status từ 200 tới 299. <code>fetch</code> không ném lỗi với 4xx hay 5xx, bạn phải tự kiểm <code>ok</code>.</dd>
+<dt>Query string</dt><dd>Phần sau dấu <code>?</code> trong URL. Dựng bằng <code>URLSearchParams</code> để dấu cách, dấu <code>:</code> và chữ có dấu được mã hoá đúng.</dd>
+<dt>Rate limit</dt><dd>Giới hạn số lần gọi trong một khoảng thời gian. API tìm kiếm của GitHub: 10 lần mỗi phút khi không có token, 30 khi có.</dd>
+<dt><code>x-ratelimit-remaining</code>, <code>x-ratelimit-reset</code></dt><dd>Header GitHub gửi kèm mọi response: còn bao nhiêu lượt, và lúc nào lượt được nạp lại (số giây tính từ 1/1/1970).</dd>
+<dt><code>AbortSignal.timeout(ms)</code></dt><dd>Huỷ request nếu quá thời gian. Không có nó, một kết nối treo làm CLI treo theo.</dd>
+<dt>Personal access token</dt><dd>Chuỗi bí mật tạo trong cài đặt GitHub, gửi trong header <code>Authorization: Bearer …</code> để được nhiều lượt hơn. Đọc từ biến môi trường <code>GITHUB_TOKEN</code>.</dd>
+</dl>
+
+<h2>Một lần gọi hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Đọc và kiểm tham số</strong>: hai ngày dạng <code>YYYY-MM-DD</code>, <code>--from</code> không sau <code>--to</code>, <code>--limit</code> từ 1 tới 100. Sai thì dừng với mã 2, chưa gọi mạng.</li>
+<li><strong>Dựng URL</strong>: <code>q=created:2026-11-01..2026-11-30 language:TypeScript</code>, <code>sort=stars</code>, <code>order=desc</code>, <code>per_page=10</code>.</li>
+<li><strong>Gọi</strong> với header <code>Accept</code>, <code>User-Agent</code>, token nếu có, và giới hạn 10 giây.</li>
+<li><strong>Kiểm response</strong>: hết lượt thì báo còn chờ bao lâu, status khác 2xx thì báo lỗi. Cả hai trả mã thoát 1.</li>
+<li><strong>In kết quả</strong>: bảng cho người đọc, hoặc JSON với <code>--json</code> cho chương trình khác đọc.</li>
+</ol>
+
+<h2>Làm thử: hỏi GitHub bằng curl trước</h2>
+<p>Trước khi viết code, hỏi thẳng API để biết nó trả gì. <code>-D -</code> in cả header:</p>
+<pre><code>$ curl -s -D - -o /tmp/gh.json \
+  "https://api.github.com/search/repositories?q=created:2026-11-01..2026-11-07&amp;sort=stars&amp;order=desc&amp;per_page=2" \
+  | grep -i x-ratelimit
+x-ratelimit-limit: 10
+x-ratelimit-remaining: 9
+x-ratelimit-used: 1
+x-ratelimit-resource: search
+x-ratelimit-reset: 1796100563</code></pre>
+<p>Mở <code>/tmp/gh.json</code>: có <code>total_count</code>, <code>incomplete_results</code>, và mảng <code>items</code>. Mỗi item có hàng chục trường, bạn chỉ cần <code>full_name</code>, <code>stargazers_count</code>, <code>language</code>, <code>html_url</code>. Để ý <code>language</code> có thể là <code>null</code> với repo không có code.</p>
+
+<h2>Viết gh-top</h2>
+<pre><code>// src/gh-top.ts
+import { parseArgs } from 'node:util';
+
+const HELP = `Cách dùng: gh-top --from &lt;YYYY-MM-DD&gt; --to &lt;YYYY-MM-DD&gt; [tuỳ chọn]
+
+In các repo GitHub được tạo trong khoảng ngày, nhiều sao nhất trước.
+
+Tuỳ chọn:
+  --from &lt;ngày&gt;       ngày bắt đầu, ví dụ 2026-11-01 (bắt buộc)
+  --to &lt;ngày&gt;         ngày kết thúc (bắt buộc)
+  -n, --limit &lt;số&gt;    số repo cần in, 1–100 (mặc định 10)
+  -l, --language &lt;x&gt;  chỉ lấy repo viết bằng ngôn ngữ x
+      --json          in JSON thay vì bảng
+  -h, --help          in hướng dẫn này
+
+Biến môi trường:
+  GITHUB_TOKEN        token để được 30 lần tìm mỗi phút thay vì 10`;
+
+type Repo = { full_name: string; stargazers_count: number; language: string | null; html_url: string };
+
+class UsageError extends Error {}
+
+function isDate(s: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) &amp;&amp; !Number.isNaN(Date.parse(s));
+}
+
+function readOptions(argv: string[]) {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      options: {
+        from: { type: 'string' },
+        to: { type: 'string' },
+        limit: { type: 'string', short: 'n', default: '10' },
+        language: { type: 'string', short: 'l' },
+        json: { type: 'boolean', default: false },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+    });
+  } catch (err) {
+    throw new UsageError((err as Error).message);
+  }
+  const v = parsed.values;
+  if (v.help) return null;
+  if (!v.from || !v.to) throw new UsageError('Thiếu --from hoặc --to');
+  if (!isDate(v.from) || !isDate(v.to)) throw new UsageError('Ngày phải có dạng YYYY-MM-DD');
+  if (v.from &gt; v.to) throw new UsageError('--from phải trước hoặc bằng --to');
+  const limit = Number(v.limit);
+  if (!Number.isInteger(limit) || limit &lt; 1 || limit &gt; 100) throw new UsageError('--limit phải là số nguyên từ 1 tới 100');
+  return { from: v.from, to: v.to, limit, language: v.language, json: v.json };
+}
+
+async function search(o: { from: string; to: string; limit: number; language?: string }): Promise&lt;Repo[]&gt; {
+  const base = process.env.GH_API_URL ?? 'https://api.github.com';   // test sẽ trỏ sang server giả
+  let q = `created:${o.from}..${o.to}`;
+  if (o.language) q += ` language:${o.language}`;
+  const url = new URL('/search/repositories', base);
+  url.search = new URLSearchParams({ q, sort: 'stars', order: 'desc', per_page: String(o.limit) }).toString();
+
+  const headers: Record&lt;string, string&gt; = { Accept: 'application/vnd.github+json', 'User-Agent': 'gh-top-cli' };
+  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
+  if ((res.status === 403 || res.status === 429) &amp;&amp; res.headers.get('x-ratelimit-remaining') === '0') {
+    const reset = Number(res.headers.get('x-ratelimit-reset')) * 1000;
+    const wait = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
+    throw new Error(`GitHub giới hạn số lần tìm. Thử lại sau ${wait} giây, hoặc đặt GITHUB_TOKEN.`);
+  }
+  if (!res.ok) throw new Error(`GitHub trả ${res.status}: ${await res.text()}`);
+  const body = (await res.json()) as { items: Repo[] };
+  return body.items;
+}
+
+function table(repos: Repo[]) {
+  const width = Math.max(4, ...repos.map((r) =&gt; r.full_name.length));
+  const lines = repos.map(
+    (r, i) =&gt;
+      `${String(i + 1).padStart(3)}  ${r.full_name.padEnd(width)}  ${String(r.stargazers_count).padStart(7)}  ${r.language ?? '-'}`,
+  );
+  return [`  #  ${'Repo'.padEnd(width)}      Sao  Ngôn ngữ`, ...lines].join('\n');
+}
+
+async function main() {
+  try {
+    const o = readOptions(process.argv.slice(2));
+    if (!o) {
+      console.log(HELP);
+      return;
+    }
+    const repos = await search(o);
+    console.log(o.json ? JSON.stringify(repos, null, 2) : repos.length ? table(repos) : 'Không có repo nào.');
+  } catch (err) {
+    console.error(`gh-top: ${(err as Error).message}`);
+    if (err instanceof UsageError) {
+      console.error('Chạy gh-top --help để xem cách dùng.');
+      process.exitCode = 2;
+    } else {
+      process.exitCode = 1;
+    }
+  }
+}
+
+await main();</code></pre>
+<pre><code>$ npm run gh-top -- --from 2026-11-01 --to 2026-11-07 -n 3
+  #  Repo                         Sao  Ngôn ngữ
+  1  libracoder/kiri            14801  Rust
+  2  janestreet/agent_skills    12857  -
+  3  Minireel/HGhub             12502  Rust
+
+$ npm run gh-top -- --from hom-qua --to 2026-11-07; echo "mã $?"
+gh-top: Ngày phải có dạng YYYY-MM-DD
+Chạy gh-top --help để xem cách dùng.
+mã 2</code></pre>
+<p>Số sao trên máy bạn sẽ khác, vì repo được thêm sao mỗi ngày. Thử thêm: <code>--json | jq '.[0].html_url'</code> nếu máy có <code>jq</code>, để thấy vì sao stdout phải sạch.</p>
+
+<h2>Đọc từng quyết định</h2>
+<ul>
+<li><strong>Kiểm tham số trước khi gọi mạng.</strong> Gõ sai thì báo ngay, không tốn một lượt trong 10 lượt mỗi phút.</li>
+<li><strong>So sánh ngày bằng chuỗi</strong> <code>v.from &gt; v.to</code> được vì dạng <code>YYYY-MM-DD</code> sắp xếp theo chữ cũng là theo thời gian.</li>
+<li><strong><code>URLSearchParams</code></strong> mã hoá dấu cách trong <code>q</code> và mọi ký tự đặc biệt. Ghép chuỗi tay thì <code>language:C++</code> hỏng vì <code>+</code> trong URL nghĩa là dấu cách.</li>
+<li><strong><code>GH_API_URL</code></strong> cho phép đổi địa chỉ API. Người dùng không cần biết nó, nhưng bài test sau sẽ trỏ nó vào một server giả trên máy.</li>
+<li><strong>Không in token.</strong> Token đọc từ biến môi trường và chỉ đi vào header.</li>
+<li><strong>Lỗi trả 403 hay 429</strong> đều có thể là hết lượt, tài liệu GitHub nói cả hai. Chỉ khi <code>x-ratelimit-remaining</code> là <code>0</code> thì mới chắc là hết lượt.</li>
+</ul>
+
+<h2>Dùng trong hocphi</h2>
+<p>Cách xử lý API bên ngoài ở đây dùng lại nguyên vẹn khi hocphi gửi email qua SES ở tuần 39, hay gọi API ngân hàng nếu sau này có: luôn có timeout, luôn kiểm <code>res.ok</code>, đọc header giới hạn, báo lỗi có câu "thử lại sau bao lâu", và không bao giờ để lộ khoá bí mật ra log. Riêng việc đọc sao kê tuần này thì không cần gọi API: giáo viên tải file CSV về, vì đó là cách mọi ngân hàng đều hỗ trợ.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"fetch tự ném lỗi khi server trả 404 hay 500."</span><span class="fix">fetch chỉ ném khi không kết nối được hoặc bị huỷ. Với 4xx và 5xx nó trả Response bình thường, bạn phải kiểm res.ok.</span></p>
+  <p><span class="wrong">"Gọi API thì cứ chờ, sớm muộn nó cũng trả lời."</span><span class="fix">Một kết nối treo có thể treo mãi. Luôn đặt giới hạn bằng AbortSignal.timeout.</span></p>
+  <p><span class="wrong">"Gặp 403 thì báo token sai."</span><span class="fix">Với GitHub, 403 thường là hết lượt. Đọc x-ratelimit-remaining trước khi kết luận, và nói người dùng phải chờ bao lâu.</span></p>
+  <p><span class="wrong">"Đưa token vào tham số --token cho tiện."</span><span class="fix">Tham số nằm lại trong lịch sử shell và người khác cùng máy thấy được qua ps. Dùng biến môi trường.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>GitHub trả 403. Bạn đọc gì để biết đó là hết lượt chứ không phải lỗi khác?</summary><div><p>Header <code>x-ratelimit-remaining</code>: nếu là <code>0</code> thì đã hết lượt, và <code>x-ratelimit-reset</code> cho biết lúc nào lượt được nạp lại.</p></div></details>
+<details><summary>Vì sao kiểm định dạng ngày trước khi gọi API, dù GitHub cũng sẽ báo lỗi nếu ngày sai?</summary><div><p>Để báo lỗi rõ ràng bằng ngôn ngữ của người dùng với mã thoát 2, không cần mạng, và không tốn một lượt trong giới hạn 10 lần mỗi phút.</p></div></details>
+<details><summary>Ghép URL bằng chuỗi <code>?q=language:C++</code> thì sai ở đâu?</summary><div><p>Trong query string, <code>+</code> được hiểu là dấu cách, nên GitHub nhận <code>language:C</code>. <code>URLSearchParams</code> mã hoá <code>+</code> thành <code>%2B</code>.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Khi gọi một API bên ngoài, bạn xử lý những trường hợp lỗi nào?</summary><div><p>Bốn loại. Không kết nối được hoặc quá thời gian: tôi luôn đặt timeout, và báo lỗi mạng. Server trả 4xx hay 5xx: fetch không ném, nên tôi kiểm <code>res.ok</code>. Hết lượt gọi: đọc header giới hạn để nói người dùng chờ bao lâu, hoặc tự chờ rồi thử lại nếu là việc chạy nền. Và dữ liệu trả về khác mình nghĩ, như <code>language</code> là null: tôi định kiểu cho đúng hoặc kiểm bằng schema.</p></div></details>
+  <details><summary>Rate limit là gì? Phía client nên làm gì khi bị giới hạn?</summary><div><p>Là giới hạn số request trong một khoảng thời gian, để một client không làm quá tải server. Client nên đọc header như <code>x-ratelimit-remaining</code> và <code>retry-after</code>, dừng lại tới thời điểm được phép, không gọi dồn dập. Với lỗi tạm thời thì thử lại với thời gian chờ tăng dần. Với CLI tôi chọn báo rõ "thử lại sau 30 giây", vì người dùng đang ngồi đó và có thể tự chọn đặt token.</p></div></details>
+  <details><summary>Kể về checkpoint CLI bạn đã làm.</summary><div><p>Tôi viết gh-top, một CLI nhận hai ngày và in các repo GitHub nhiều sao nhất được tạo trong khoảng đó. Tham số đọc bằng parseArgs, kiểm trước khi gọi mạng. Gọi GitHub search API có timeout, xử lý hết lượt bằng header giới hạn, token đọc từ biến môi trường. Kết quả ra stdout dạng bảng hoặc JSON, lỗi ra stderr, mã thoát 0, 1, 2. Tôi test bằng cách chạy chính file CLI với một server HTTP giả, nên test không cần mạng.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li><code>fetch</code> không ném với 4xx và 5xx: kiểm <code>res.ok</code>. Luôn đặt timeout.</li>
+<li>Kiểm tham số trước khi gọi mạng. Dựng URL bằng <code>URL</code> và <code>URLSearchParams</code>.</li>
+<li>Hết lượt thì đọc <code>x-ratelimit-*</code> và nói người dùng chờ bao lâu. Token đi qua biến môi trường.</li>
+</ol>
+</div>

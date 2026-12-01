@@ -1,0 +1,196 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong><code>fs</code></strong> là module có sẵn của Node để đọc, ghi, tạo, xoá file và thư mục. <strong><code>path</code></strong> ghép và tách đường dẫn cho đúng trên mọi hệ điều hành. Dùng <code>fs/promises</code> với <code>await</code>, và tính đường dẫn từ <code>import.meta.dirname</code> chứ không từ thư mục bạn đang đứng.</p>
+<p>Hình dung bạn nhờ người khác lấy giùm "tập hồ sơ trong ngăn thứ hai". Ngăn thứ hai của bàn nào? Nếu người đó đang đứng ở phòng khác, họ sẽ mở nhầm bàn. Đường dẫn tương đối cũng vậy: nó được tính từ chỗ người chạy lệnh đang đứng, không phải từ chỗ file script nằm.</p>
+</div>
+
+<h2>Vì sao cần hiểu kỹ fs và path</h2>
+<p>Một script đọc file cấu hình nằm cạnh nó, viết thế này:</p>
+<pre><code>// scripts/hello.ts
+import { readFile } from 'node:fs/promises';
+const config = JSON.parse(await readFile('config.json', 'utf8'));
+console.log(config.name);</code></pre>
+<p>Chạy <code>npx tsx hello.ts</code> trong thư mục <code>scripts</code> thì chạy được. Đứng ở thư mục gốc của repo và chạy <code>npx tsx scripts/hello.ts</code> thì lỗi:</p>
+<pre><code>Error: ENOENT: no such file or directory, open 'config.json'</code></pre>
+<p>File vẫn nằm đó. Chỉ là Node tìm <code>config.json</code> trong thư mục bạn đang đứng, không phải thư mục chứa script. Đây là lỗi hay gặp nhất khi viết công cụ dòng lệnh, và nó thường chỉ lộ ra khi người khác chạy, hoặc khi CI chạy từ một thư mục khác.</p>
+<p>Vấn đề thứ hai là ghép chuỗi đường dẫn bằng tay: <code>dir + '/' + name</code>. Trên Windows dấu phân cách là <code>\</code>, <code>dir</code> có thể đã kết thúc bằng <code>/</code>, và <code>name</code> có thể chứa <code>..</code>. <code>path</code> lo những chuyện này.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt><code>node:fs/promises</code></dt><dd>Bản của <code>fs</code> mà mọi hàm trả về Promise, dùng với <code>await</code>. Tiền tố <code>node:</code> nói rõ đây là module có sẵn của Node, không phải gói trên npm.</dd>
+<dt>Thư mục làm việc (cwd)</dt><dd>Thư mục bạn đang đứng khi gõ lệnh. Xem bằng <code>pwd</code> trong terminal hoặc <code>process.cwd()</code> trong Node. Mọi đường dẫn tương đối được tính từ đây.</dd>
+<dt>Đường dẫn tuyệt đối</dt><dd>Đường dẫn bắt đầu từ gốc ổ đĩa, ví dụ <code>/Users/lan/hocphi/config.json</code>. Đúng bất kể bạn đang đứng ở đâu.</dd>
+<dt><code>import.meta.dirname</code></dt><dd>Thư mục chứa file đang chạy, dạng tuyệt đối. Có từ Node 20.11. Thay cho <code>__dirname</code> của CommonJS, vốn không có trong ES module.</dd>
+<dt><code>path.join</code> / <code>path.resolve</code></dt><dd><code>join</code> ghép các đoạn lại và chuẩn hoá. <code>resolve</code> ghép rồi biến thành đường dẫn tuyệt đối, lấy cwd làm gốc nếu cần.</dd>
+<dt>Mã lỗi <code>ENOENT</code>, <code>EEXIST</code>, <code>EACCES</code></dt><dd>Lỗi từ hệ điều hành, nằm ở <code>err.code</code>: không có file, file đã tồn tại, không có quyền. Kiểm mã lỗi này thay vì đọc câu thông báo.</dd>
+<dt>Encoding <code>'utf8'</code></dt><dd>Truyền vào <code>readFile</code> để nhận về chuỗi. Không truyền thì nhận về <code>Buffer</code>, tức một dãy byte.</dd>
+</dl>
+
+<h2>Đọc một file hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Tính đường dẫn.</strong> Nếu là tương đối, Node ghép nó với <code>process.cwd()</code>.</li>
+<li><strong>Nhờ hệ điều hành mở file.</strong> Việc này chạy ở luồng phụ của libuv, nên chương trình chính không bị chặn trong lúc chờ đĩa. Event loop ở tuần 1 chính là thứ đứng chờ.</li>
+<li><strong>Đọc các byte</strong> vào một <code>Buffer</code>.</li>
+<li><strong>Đổi byte thành chữ</strong> nếu bạn truyền <code>'utf8'</code>.</li>
+<li><strong>Trả kết quả</strong> qua Promise, hoặc ném lỗi có <code>code</code> như <code>ENOENT</code>.</li>
+</ol>
+
+<h2>Đường dẫn: cwd và thư mục của script</h2>
+<p>Tạo nhanh một thư mục thử để thấy hai thứ này khác nhau:</p>
+<pre><code>mkdir -p node-cli/scripts &amp;&amp; cd node-cli
+npm init -y &amp;&amp; npm pkg set type=module
+npm i -D tsx typescript @types/node</code></pre>
+<pre><code>// scripts/where.ts
+console.log('cwd       :', process.cwd());
+console.log('script dir:', import.meta.dirname);
+console.log('file      :', import.meta.filename);</code></pre>
+<pre><code>$ npx tsx scripts/where.ts
+cwd       : /Users/lan/node-cli
+script dir: /Users/lan/node-cli/scripts
+
+$ cd scripts &amp;&amp; npx tsx where.ts
+cwd       : /Users/lan/node-cli/scripts
+script dir: /Users/lan/node-cli/scripts</code></pre>
+<p>Quy tắc dễ nhớ:</p>
+<ul>
+<li><strong>File đi kèm code</strong> (cấu hình mặc định, mẫu, migration): tính từ <code>import.meta.dirname</code>.</li>
+<li><strong>File người dùng đưa vào</strong> qua tham số (<code>doi-soat sao-ke.csv</code>): tính từ cwd. Người dùng gõ đường dẫn theo chỗ họ đang đứng, nên <code>path.resolve(arg)</code> là đúng ý họ.</li>
+</ul>
+<pre><code>import path from 'node:path';
+
+// file đi kèm code: luôn nằm cạnh script
+const defaults = path.join(import.meta.dirname, '..', 'config', 'default.json');
+
+// file người dùng gõ: tính từ chỗ họ đứng
+const input = path.resolve(process.argv[2]);</code></pre>
+<p>Vài hàm của <code>path</code> bạn sẽ dùng hằng ngày:</p>
+<div class="tbl"><table>
+<thead><tr><th>Gọi</th><th>Kết quả</th></tr></thead>
+<tbody>
+<tr><td><code>path.join('a/', '/b', '../c.txt')</code></td><td><code>a/c.txt</code></td></tr>
+<tr><td><code>path.resolve('data', 'x.csv')</code></td><td><code>/Users/lan/node-cli/data/x.csv</code> (nếu cwd là node-cli)</td></tr>
+<tr><td><code>path.basename('/tmp/anh.JPG')</code></td><td><code>anh.JPG</code></td></tr>
+<tr><td><code>path.extname('anh.JPG')</code></td><td><code>.JPG</code></td></tr>
+<tr><td><code>path.parse('/tmp/anh.JPG').name</code></td><td><code>anh</code></td></tr>
+<tr><td><code>path.dirname('/tmp/a/anh.JPG')</code></td><td><code>/tmp/a</code></td></tr>
+</tbody>
+</table></div>
+
+<h2>Làm thử: đọc, ghi, tạo thư mục, liệt kê</h2>
+<p><strong>Bước 1.</strong> Đọc và ghi JSON. Ghi ra file tạm trước rồi đổi tên, để nếu chương trình chết giữa chừng thì file cũ vẫn nguyên:</p>
+<pre><code>// scripts/notes.ts
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+const file = path.join(import.meta.dirname, '..', 'data', 'notes.json');
+
+async function load(): Promise&lt;string[]&gt; {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return [];   // chưa có file: danh sách rỗng
+    throw err;                                                       // lỗi khác: đừng nuốt
+  }
+}
+
+async function save(notes: string[]) {
+  await mkdir(path.dirname(file), { recursive: true });   // tạo data/ nếu chưa có, có rồi thì thôi
+  const tmp = `${file}.tmp`;
+  await writeFile(tmp, JSON.stringify(notes, null, 2) + '\n');
+  await rename(tmp, file);                                 // đổi tên là thao tác gần như tức thời
+}
+
+const notes = await load();
+notes.push(process.argv[2] ?? 'ghi chú trống');
+await save(notes);
+console.log(`Có ${notes.length} ghi chú, lưu ở ${file}`);</code></pre>
+<pre><code>$ npx tsx scripts/notes.ts "học fs"
+Có 1 ghi chú, lưu ở /Users/lan/node-cli/data/notes.json
+$ cd /tmp &amp;&amp; npx tsx ~/node-cli/scripts/notes.ts "chạy từ chỗ khác"
+Có 2 ghi chú, lưu ở /Users/lan/node-cli/data/notes.json</code></pre>
+<p>Lần chạy thứ hai đứng ở <code>/tmp</code> mà vẫn ghi đúng file. Đó là nhờ <code>import.meta.dirname</code>.</p>
+<p><strong>Bước 2.</strong> Liệt kê thư mục. <code>withFileTypes</code> cho biết mỗi mục là file hay thư mục mà không cần gọi thêm <code>stat</code>:</p>
+<pre><code>import { readdir, stat } from 'node:fs/promises';
+
+const dir = path.resolve(process.argv[2] ?? '.');
+for (const entry of await readdir(dir, { withFileTypes: true })) {
+  if (!entry.isFile()) continue;
+  const { size } = await stat(path.join(dir, entry.name));
+  console.log(`${String(size).padStart(8)}  ${entry.name}`);
+}</code></pre>
+<p><strong>Bước 3.</strong> Bài nhỏ của buổi: <code>doi-ten</code> đổi tên mọi file ảnh trong một thư mục thành <code>anh-001.jpg</code>, <code>anh-002.jpg</code>… Đây là một trong các dự án gợi ý của checkpoint CLI trên roadmap.sh. Bản đầu tiên đọc <code>process.argv</code> bằng tay, Thứ Năm bạn sẽ viết lại bằng <code>parseArgs</code>.</p>
+<pre><code>// src/doi-ten.ts
+import { readdir, rename } from 'node:fs/promises';
+import path from 'node:path';
+
+const dir = process.argv[2];
+const dryRun = process.argv.includes('--dry-run');
+if (!dir) {
+  console.error('Cách dùng: doi-ten &lt;thư mục&gt; [--dry-run]');
+  process.exitCode = 2;
+} else {
+  const files = (await readdir(dir, { withFileTypes: true }))
+    .filter((e) =&gt; e.isFile() &amp;&amp; /\.(jpe?g|png)$/i.test(e.name))
+    .map((e) =&gt; e.name)
+    .sort();
+
+  for (const [i, name] of files.entries()) {
+    const next = `anh-${String(i + 1).padStart(3, '0')}${path.extname(name).toLowerCase()}`;
+    if (next === name) continue;
+    console.log(`${name} -&gt; ${next}`);
+    if (!dryRun) await rename(path.join(dir, name), path.join(dir, next));
+  }
+}</code></pre>
+<pre><code>$ mkdir -p /tmp/anh &amp;&amp; for i in 1 2 3; do touch "/tmp/anh/IMG_00$i.JPG"; done
+$ npx tsx src/doi-ten.ts /tmp/anh --dry-run
+IMG_001.JPG -&gt; anh-001.jpg
+IMG_002.JPG -&gt; anh-002.jpg
+IMG_003.JPG -&gt; anh-003.jpg
+$ ls /tmp/anh
+IMG_001.JPG  IMG_002.JPG  IMG_003.JPG     # dry-run: chưa đổi gì</code></pre>
+<p>Chạy lại không có <code>--dry-run</code> thì file mới được đổi tên. Thử với thư mục không tồn tại để thấy lỗi <code>ENOENT</code>: bài sau sẽ biến nó thành một dòng báo lỗi gọn thay vì cả đống stack trace.</p>
+
+<h2>Sync hay async</h2>
+<p>Mỗi hàm của <code>fs</code> có ba bản: callback (<code>fs.readFile(path, cb)</code>), Promise (<code>fs/promises</code>), và đồng bộ (<code>fs.readFileSync</code>). Bản đồng bộ chặn cả chương trình cho tới khi đọc xong.</p>
+<ul>
+<li><strong>Trong server</strong> (Hono, Next.js): không dùng bản Sync trong lúc xử lý request. Một file chậm làm mọi request khác phải chờ.</li>
+<li><strong>Trong CLI chạy một lần rồi thoát</strong>: bản Sync chấp nhận được, nhất là lúc khởi động để đọc cấu hình. Nhưng dùng <code>fs/promises</code> từ đầu thì code chuyển được sang server mà không phải viết lại.</li>
+</ul>
+
+<h2>Dùng trong hocphi</h2>
+<p>Lệnh <code>doi-soat</code> hôm Thứ Bảy nhận đường dẫn file sao kê từ người dùng, nên tính từ cwd bằng <code>path.resolve</code>. File mẫu dùng trong test thì nằm cạnh test, nên tính từ <code>import.meta.dirname</code>:</p>
+<pre><code>// test/doi-soat.test.ts
+const SAMPLE = path.join(import.meta.dirname, 'fixtures', 'sao-ke-mau.csv');</code></pre>
+<p>Nhờ vậy <code>npm test</code> chạy đúng dù bạn đứng ở gốc repo, trong VS Code, hay trong CI của GitHub Actions ở tuần 42.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Đường dẫn tương đối được tính từ thư mục chứa file script."</span><span class="fix">Nó được tính từ thư mục người ta đứng khi chạy lệnh (process.cwd()). Muốn tính từ chỗ script nằm thì dùng import.meta.dirname.</span></p>
+  <p><span class="wrong">"Kiểm tra file có tồn tại bằng existsSync rồi mới đọc cho chắc."</span><span class="fix">Giữa lúc kiểm và lúc đọc, file vẫn có thể bị xoá. Cứ đọc luôn, rồi bắt lỗi có code ENOENT. Đây cũng là bài học "kiểm trước rồi ghi" của tuần 5.</span></p>
+  <p><span class="wrong">"Ghép đường dẫn bằng dấu + và '/' là đủ."</span><span class="fix">path.join lo dấu gạch thừa, '..' và dấu phân cách của Windows. Ghép tay thì sớm muộn ra 'data//x.csv' hoặc sai trên máy người khác.</span></p>
+  <p><span class="wrong">"writeFile ghi đè là xong, có lỗi thì file cũ vẫn còn."</span><span class="fix">writeFile xoá nội dung cũ trước khi ghi. Chương trình chết giữa chừng là mất cả cũ lẫn mới. Ghi ra file .tmp rồi rename.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Script đọc <code>readFile('data.json')</code>. Chạy trong thư mục của script thì được, chạy từ thư mục cha thì lỗi <code>ENOENT</code>. Vì sao, và sửa thế nào?</summary><div><p>Đường dẫn tương đối được tính từ <code>process.cwd()</code>, tức thư mục bạn đứng khi chạy. Sửa bằng <code>path.join(import.meta.dirname, 'data.json')</code>.</p></div></details>
+<details><summary>Người dùng gõ <code>doi-soat ../sao-ke.csv</code>. Bạn nên dùng <code>import.meta.dirname</code> hay <code>process.cwd()</code> để tính đường dẫn này?</summary><div><p><code>process.cwd()</code>, qua <code>path.resolve(arg)</code>. Người dùng gõ đường dẫn theo chỗ họ đang đứng.</p></div></details>
+<details><summary>Làm sao phân biệt "file chưa có" với "không có quyền đọc" khi <code>readFile</code> ném lỗi?</summary><div><p>Xem <code>err.code</code>: <code>ENOENT</code> là không có file, <code>EACCES</code> là không có quyền. Chỉ xử lý mã bạn hiểu, mã khác thì ném tiếp.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Khác nhau giữa <code>readFile</code> và <code>readFileSync</code>? Khi nào dùng cái nào?</summary><div><p><code>readFileSync</code> chặn cả tiến trình cho tới khi đọc xong, nên trong lúc đó Node không xử lý được việc gì khác. <code>readFile</code> nhờ hệ điều hành đọc ở luồng phụ và trả kết quả qua Promise, nên event loop vẫn chạy. Trong server tôi luôn dùng bản bất đồng bộ. Trong một script chạy một lần lúc khởi động, bản Sync chấp nhận được, nhưng tôi vẫn quen dùng <code>fs/promises</code> để code dùng lại được ở server.</p></div></details>
+  <details><summary>Bạn đã từng gặp lỗi đường dẫn nào khi viết script Node chưa?</summary><div><p>Có. Script đọc file cấu hình bằng đường dẫn tương đối chạy được trên máy tôi, nhưng hỏng trong CI vì CI chạy lệnh từ thư mục gốc. Đường dẫn tương đối được tính từ thư mục làm việc, không phải từ chỗ file script nằm. Tôi sửa bằng <code>import.meta.dirname</code> cho file đi kèm code, còn file người dùng truyền vào thì vẫn tính từ cwd vì đó là điều họ mong đợi.</p></div></details>
+  <details><summary>Làm sao ghi file để không bao giờ để lại file hỏng nửa vời?</summary><div><p>Ghi nội dung mới ra một file tạm cùng thư mục, rồi <code>rename</code> file tạm đè lên file đích. Trên cùng một ổ đĩa, đổi tên gần như là thao tác nguyên tử: người đọc thấy file cũ hoặc file mới, không bao giờ thấy file viết dở. Ý tưởng giống transaction trong database, chỉ là ở mức file.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Đường dẫn tương đối tính từ <code>process.cwd()</code>. File đi kèm code thì tính từ <code>import.meta.dirname</code>.</li>
+<li>Dùng <code>fs/promises</code> với <code>await</code>, ghép đường dẫn bằng <code>path.join</code>, xử lý lỗi theo <code>err.code</code>.</li>
+<li>Đừng kiểm "có tồn tại không" rồi mới đọc: cứ đọc và bắt <code>ENOENT</code>. Ghi quan trọng thì ghi file tạm rồi <code>rename</code>.</li>
+</ol>
+</div>

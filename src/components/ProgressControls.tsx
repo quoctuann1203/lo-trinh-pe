@@ -117,3 +117,26 @@ export function GoalsChecklist({ week, goals }: { week: number; goals: string[] 
     </ul>
   );
 }
+
+/** Điểm trắc nghiệm từng chủ đề của một tuần, ở trang tổng quan tuần. */
+export function QuizScores({ week, topics }: { week: number; topics: { slug: string; navTitle: string; count: number }[] }) {
+  const { progress } = useProgress();
+  return (
+    <ol className="quiz-scores">
+      {topics.map((t, i) => {
+        const s = progress.quiz[topicKey(week, t.slug)];
+        const full = s && s.best === s.total;
+        return (
+          <li key={t.slug}>
+            <Link href={`/tuan/${week}/${t.slug}#trac-nghiem`}>
+              {i + 1}. {t.navTitle}
+            </Link>
+            <span className={`quiz-score${full ? ' is-full' : s ? ' is-some' : ''}`}>
+              {s ? `cao nhất ${s.best}/${s.total}` : `${t.count} câu, chưa làm`}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

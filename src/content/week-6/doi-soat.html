@@ -1,0 +1,447 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Lệnh <code>doi-soat</code> đọc file sao kê ngân hàng bằng stream, tìm mã hoá đơn kiểu <code>HP 1024</code> trong nội dung chuyển khoản, tra database theo lô 500 dòng, rồi xếp mỗi dòng vào một loại: <strong>KHOP</strong>, <strong>THIEU</strong>, <strong>THUA</strong>, <strong>KHONG_RO</strong>, <strong>TRUNG</strong> hay <strong>DA_GHI</strong>. Mặc định chỉ in báo cáo. Có <code>--apply</code> mới ghi khoản đóng, qua đúng hàm <code>recordPayment</code> của tuần 5, với mã idempotency suy ra từ số tham chiếu ngân hàng, nên chạy lại bao nhiêu lần cũng không ghi trùng.</p>
+<p>Hình dung cuối tháng cô Lan ngồi với tờ sao kê in ra và cuốn sổ học phí, dò từng dòng bằng bút dạ quang: dòng này của bé An đóng đủ, dòng này chỉ ghi "chuyen tien hoc" không biết của ai. Lệnh này làm việc dò đó, và để lại cho cô đúng những dòng cần người xem.</p>
+</div>
+
+<h2>Vì sao cần lệnh đối soát</h2>
+<p>Đến tuần 5, khoản đóng chỉ vào hocphi khi giáo viên tự gõ. Nhưng phần lớn phụ huynh chuyển khoản, và tiền về tài khoản ngân hàng chứ không về app. Cuối tháng, giáo viên có 40 học sinh phải dò 40 dòng sao kê với 40 hoá đơn, và lỗi dò thì thành tin nhắn nhắc phí gửi nhầm cho phụ huynh đã đóng. Đó là loại tin nhắn làm giáo viên ngại dùng app.</p>
+<p>Viết lệnh này cũng đụng đủ mọi thứ khó của tuần: file có thể lớn, có BOM và dấu phẩy trong ô, có dòng hỏng, có phụ huynh chuyển hai lần, có lần giáo viên tải nhầm sao kê đã nhập rồi. Và ghi tiền thì không được sai, không được trùng.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Đối soát (reconciliation)</dt><dd>So hai nguồn ghi cùng một việc, ở đây là sao kê ngân hàng và bảng <code>payments</code>, để tìm chỗ lệch.</dd>
+<dt>Số tham chiếu</dt><dd>Mã ngân hàng đặt cho mỗi giao dịch, ví dụ <code>FT2631001</code>. Mỗi giao dịch một mã, không trùng. Đây là thứ duy nhất cho biết hai dòng có phải cùng một lần chuyển tiền hay không.</dd>
+<dt>Mã hoá đơn trong nội dung</dt><dd>Quy ước "Nội dung CK: HP 1024" giáo viên gửi kèm thông báo học phí. Tuần 32 bạn sẽ đưa nó vào mã QR để phụ huynh không phải gõ.</dd>
+<dt>Tra theo lô (batch)</dt><dd>Gom nhiều dòng rồi tra database một lần bằng <code>= ANY($1)</code>, thay vì một câu SQL mỗi dòng.</dd>
+<dt>Dry-run</dt><dd>Chạy để xem kết quả mà không thay đổi gì. Ở đây là mặc định, <code>--apply</code> mới ghi.</dd>
+<dt>Idempotency</dt><dd>Làm lại một thao tác cho cùng kết quả như làm một lần. Tuần 5 bạn dùng header <code>Idempotency-Key</code>, tuần này khoá được suy ra từ số tham chiếu.</dd>
+<dt>Async generator</dt><dd>Hàm <code>async function*</code> trả từng phần tử bằng <code>yield</code>, đọc bằng <code>for await</code>. Nó chỉ chạy tiếp khi người đọc xin phần tử sau.</dd>
+<dt><code>react-server</code> condition</dt><dd>Gói <code>server-only</code> mà code tuần 5 import sẽ ném lỗi nếu không chạy với điều kiện này. Script chạy ngoài Next.js phải bật nó bằng <code>--conditions=react-server</code>.</dd>
+</dl>
+
+<h2>Lệnh đối soát hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Đọc tham số</strong>: một file, <code>--teacher</code> bắt buộc, <code>--batch</code>, <code>--json</code>, <code>--apply</code>. Sai thì mã 2.</li>
+<li><strong>Đọc sao kê từng dòng</strong> bằng <code>readStatement</code> của bài trước. Dòng hỏng đi tiếp dưới dạng lỗi có số dòng.</li>
+<li><strong>Gom 500 dòng</strong>, lấy mã hoá đơn chưa từng tra và mã idempotency của cả lô, tra database đúng hai câu SQL.</li>
+<li><strong>Phân loại từng dòng</strong> theo thứ tự trong file, trừ dần số còn thiếu của hoá đơn để hai lần chuyển cho cùng hoá đơn được tính đúng.</li>
+<li><strong>In một dòng kết quả</strong> ra stdout. Với <code>--apply</code>, ghi các dòng KHOP và THIEU bằng <code>recordPayment</code>.</li>
+<li><strong>In tổng kết</strong> ra stderr, đóng pool, kết thúc với mã 0.</li>
+</ol>
+<div class="tbl"><table>
+<thead><tr><th>Loại</th><th>Khi nào</th><th>Với <code>--apply</code></th></tr></thead>
+<tbody>
+<tr><td><code>KHOP</code></td><td>Số tiền bằng đúng số còn thiếu</td><td>Ghi</td></tr>
+<tr><td><code>THIEU</code></td><td>Số tiền nhỏ hơn số còn thiếu</td><td>Ghi, hoá đơn vẫn còn nợ</td></tr>
+<tr><td><code>THUA</code></td><td>Số tiền lớn hơn số còn thiếu</td><td>Không ghi: giáo viên xem tay, có thể là đóng gộp hai tháng</td></tr>
+<tr><td><code>KHONG_RO</code></td><td>Không có mã HP, hoặc mã không phải hoá đơn của giáo viên này</td><td>Không ghi</td></tr>
+<tr><td><code>TRUNG</code></td><td>Số tham chiếu đã xuất hiện ở dòng trên trong cùng file</td><td>Không ghi</td></tr>
+<tr><td><code>DA_GHI</code></td><td>Giao dịch này đã được ghi ở một lần <code>--apply</code> trước</td><td>Không ghi lại</td></tr>
+</tbody>
+</table></div>
+<p>Quyết định quan trọng nhất là cột cuối: chỉ tự động ghi khi máy chắc chắn. Mọi trường hợp mơ hồ đều để người quyết.</p>
+
+<h2>Làm thử: file mẫu 9 dòng</h2>
+<p><strong>Bước 1.</strong> Trong repo <code>hocphi</code>, cài thư viện và tạo file mẫu. File này cố tình có đủ mọi trường hợp: BOM, xuống dòng kiểu Windows, dấu phẩy trong ô, một dòng trùng số tham chiếu, một số tiền "1.5tr" sai định dạng, và một mã hoá đơn không tồn tại.</p>
+<pre><code>npm i csv-parse
+mkdir -p test/fixtures
+printf '\xef\xbb\xbfNgày giao dịch,Số tham chiếu,Số tiền,Nội dung\r\n05/11/2026,FT1,"1.500.000","HP 1024, Lan dong tien"\r\n06/11/2026,FT2,3.000.000,hp1025 con Minh\r\n06/11/2026,FT3,"4.000.000",HP-1026\r\n07/11/2026,FT4,500.000,chuyen tien hoc\r\n07/11/2026,FT1,"1.500.000","HP 1024, Lan dong tien"\r\n08/11/2026,FT5,1.500.000,HP 1024 dong not\r\n08/11/2026,FT6,1.5tr,HP 1027\r\n09/11/2026,FT7,200.000,HP 99\r\n' &gt; test/fixtures/sao-ke-mau.csv</code></pre>
+<p>Đoán trước kết quả của từng dòng, viết vào notes, rồi mới làm tiếp. Giả sử hoá đơn 1024, 1025, 1026 của giáo viên 1, mỗi cái 3.000.000 và chưa đóng gì.</p>
+
+<p><strong>Bước 2.</strong> Phần lõi không đụng database: <code>src/lib/sao-ke.ts</code>. Nó nhận một hàm <code>lookup</code> làm tham số, nên test được với database giả, và phần đọc file đã có từ bài trước. Hai chỗ khác bản ở bài trước được giải thích ngay dưới.</p>
+<pre><code>// src/lib/sao-ke.ts
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import { parse } from 'csv-parse';
+
+export type BankRow = { line: number; date: string; ref: string; amount: number; content: string };
+export type BadRow = { line: number; error: string };
+export type Status = 'KHOP' | 'THIEU' | 'THUA' | 'KHONG_RO' | 'TRUNG' | 'DA_GHI';
+export type Result = BankRow &amp; { status: Status; invoiceId: number | null; note: string };
+
+/** Kết quả tra database cho một lô: số còn thiếu của từng hoá đơn, và các giao dịch đã ghi từ lần chạy trước. */
+export type Lookup = (
+  invoiceIds: number[],
+  requestIds: string[],
+) =&gt; Promise&lt;{ invoices: { id: number; remaining: number }[]; recorded: string[] }&gt;;
+
+/** "1.500.000", "1,500,000" hay "1500000" → 1500000. Sai định dạng thì null. */
+export function parseAmount(raw: string): number | null {
+  const s = raw.trim();
+  if (!/^\d{1,3}([.,]\d{3})*$/.test(s) &amp;&amp; !/^\d+$/.test(s)) return null;
+  const n = Number(s.replace(/[.,]/g, ''));
+  return Number.isSafeInteger(n) &amp;&amp; n &gt; 0 ? n : null;
+}
+
+/** Tìm mã hoá đơn trong nội dung chuyển khoản: "HP 1024", "hp1024", "HP-1024". */
+export function findInvoiceId(content: string): number | null {
+  const m = /\bHP\s*-?\s*(\d{1,12})\b/i.exec(content);
+  return m ? Number(m[1]) : null;
+}
+
+/** "05/11/2026" → "2026-11-05". */
+function toIsoDate(d: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d.trim());
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+}
+
+/** Mã idempotency ổn định từ số tham chiếu ngân hàng: cùng giao dịch luôn ra cùng một uuid. */
+export function requestIdFor(ref: string): string {
+  const h = createHash('sha256').update(`hocphi-bank:${ref}`).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+
+/** Đọc sao kê từng dòng. Dòng hỏng không làm dừng cả file: nó được trả về kèm lỗi. */
+export async function* readStatement(file: string): AsyncGenerator&lt;BankRow | BadRow&gt; {
+  const parser = parse({ bom: true, columns: true, skip_empty_lines: true, trim: true, info: true });
+  // pipeline chuyển lỗi đọc file (ENOENT, EACCES) sang parser, nên vòng for await bên dưới ném ra được.
+  // Lời hứa của nó vẫn phải được bắt, nếu không Node báo "unhandled rejection".
+  const reading = pipeline(createReadStream(file), parser);
+  reading.catch(() =&gt; {});
+  for await (const { record, info } of parser as AsyncIterable&lt;{ record: Record&lt;string, string&gt;; info: { lines: number } }&gt;) {
+    const line = info.lines;
+    const date = toIsoDate(record['Ngày giao dịch'] ?? '');
+    const amount = parseAmount(record['Số tiền'] ?? '');
+    const ref = record['Số tham chiếu'] ?? '';
+    if (!date || amount === null || !ref) {
+      yield { line, error: 'thiếu ngày, số tiền hoặc số tham chiếu, hoặc sai định dạng' };
+      continue;
+    }
+    yield { line, date, ref, amount, content: record['Nội dung'] ?? '' };
+  }
+}
+
+/**
+ * Đối soát theo lô: gom `batchSize` dòng, tra database một lần cho cả lô, rồi phân loại từng dòng.
+ * `remaining` nhớ số còn thiếu của mỗi hoá đơn đã gặp, để hai lần chuyển cho cùng hoá đơn
+ * trong một file được tính đúng.
+ */
+export async function* reconcile(
+  rows: AsyncIterable&lt;BankRow | BadRow&gt;,
+  lookup: Lookup,
+  batchSize = 500,
+): AsyncGenerator&lt;Result | BadRow&gt; {
+  const remaining = new Map&lt;number, number&gt;();
+  const seenRefs = new Set&lt;string&gt;();
+  let batch: (BankRow | BadRow)[] = [];
+
+  async function* flush() {
+    const good = batch.filter((r): r is BankRow =&gt; !('error' in r));
+    const ids = new Set&lt;number&gt;();
+    for (const r of good) {
+      const id = findInvoiceId(r.content);
+      if (id !== null &amp;&amp; !remaining.has(id)) ids.add(id);
+    }
+    const { invoices, recorded } = await lookup([...ids], good.map((r) =&gt; requestIdFor(r.ref)));
+    for (const inv of invoices) remaining.set(inv.id, inv.remaining);
+    const done = new Set(recorded);
+    for (const row of batch) yield 'error' in row ? row : classify(row, done.has(requestIdFor(row.ref)));
+    batch = [];
+  }
+
+  function classify(row: BankRow, alreadyRecorded: boolean): Result {
+    const id = findInvoiceId(row.content);
+    if (seenRefs.has(row.ref)) return { ...row, status: 'TRUNG', invoiceId: null, note: 'số tham chiếu lặp lại trong file' };
+    seenRefs.add(row.ref);
+    if (alreadyRecorded) return { ...row, status: 'DA_GHI', invoiceId: id, note: 'đã ghi ở lần chạy trước' };
+    if (id === null) return { ...row, status: 'KHONG_RO', invoiceId: null, note: 'không thấy mã HP trong nội dung' };
+    const left = remaining.get(id);
+    if (left === undefined) return { ...row, status: 'KHONG_RO', invoiceId: id, note: `không có hoá đơn ${id} của bạn` };
+    if (row.amount &gt; left) return { ...row, status: 'THUA', invoiceId: id, note: `chỉ còn thiếu ${left}` };
+    remaining.set(id, left - row.amount);
+    return row.amount === left
+      ? { ...row, status: 'KHOP', invoiceId: id, note: 'đóng đủ' }
+      : { ...row, status: 'THIEU', invoiceId: id, note: `còn thiếu ${left - row.amount}` };
+  }
+
+  for await (const row of rows) {
+    batch.push(row);
+    if (batch.length &gt;= batchSize) yield* flush();
+  }
+  if (batch.length) yield* flush();
+}</code></pre>
+<ul>
+<li><strong><code>pipeline</code> thay cho <code>.pipe()</code></strong> trong <code>readStatement</code>. Bản đầu tiên tôi viết dùng <code>createReadStream(file).pipe(parse(...))</code>. Gõ sai tên file, chương trình không báo một dòng gọn mà chết với <code>Unhandled 'error' event</code> và cả trang stack trace: <code>.pipe()</code> không chuyển lỗi của stream nguồn sang stream đích, nên <code>for await</code> không bao giờ thấy lỗi. <code>pipeline</code> huỷ parser với đúng lỗi đó, vòng lặp ném <code>ENOENT</code>, và <code>main</code> in ra một dòng.</li>
+<li><strong>Thứ tự trong <code>classify</code></strong>: kiểm TRUNG trước DA_GHI. Hai dòng cùng số tham chiếu trong một file đã ghi rồi thì dòng đầu là DA_GHI, dòng sau vẫn là TRUNG.</li>
+<li><strong><code>remaining</code> là một <code>Map</code> sống suốt cả file.</strong> Dòng 2 trả 1.500.000 cho hoá đơn 1024, dòng 7 trả nốt 1.500.000. Nếu mỗi lô tra lại database, dòng 7 sẽ thấy còn thiếu 3.000.000 ở chế độ xem, và báo THIEU thay vì KHOP.</li>
+</ul>
+
+<p><strong>Bước 3.</strong> Tra database theo lô, trong <code>src/lib/db/invoices.ts</code>. Lọc theo <code>teacher_id</code> ngay trong SQL như tuần 5: mã của giáo viên khác thì coi như không tồn tại.</p>
+<pre><code>// src/lib/db/invoices.ts
+import 'server-only';
+import { pool } from './pool';
+import type { Lookup } from '@/lib/sao-ke';
+
+/** Tra một lô cho lệnh đối soát: số còn thiếu của các hoá đơn thuộc giáo viên này, và các request_id đã có. */
+export function reconcileLookup(teacherId: number): Lookup {
+  return async (invoiceIds, requestIds) =&gt; {
+    const invoices = await pool.query&lt;{ id: number; remaining: number }&gt;(
+      `SELECT i.id, i.amount - COALESCE(SUM(p.amount), 0)::bigint AS remaining
+       FROM invoices i
+       JOIN classes c ON c.id = i.class_id
+       LEFT JOIN payments p ON p.invoice_id = i.id
+       WHERE c.teacher_id = $1 AND i.id = ANY($2::bigint[])
+       GROUP BY i.id`,
+      [teacherId, invoiceIds],
+    );
+    const recorded = await pool.query&lt;{ request_id: string }&gt;(
+      'SELECT request_id FROM payments WHERE request_id = ANY($1::uuid[])',
+      [requestIds],
+    );
+    return { invoices: invoices.rows, recorded: recorded.rows.map((r) =&gt; r.request_id) };
+  };
+}</code></pre>
+
+<p><strong>Bước 4.</strong> Lệnh dòng lệnh, <code>scripts/doi-soat.ts</code>, ghép tham số, lõi và <code>recordPayment</code> của tuần 5:</p>
+<pre><code>// scripts/doi-soat.ts
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { reconcileLookup } from '@/lib/db/invoices';
+import { recordPayment } from '@/lib/db/payments';
+import { pool } from '@/lib/db/pool';
+import { readStatement, reconcile, requestIdFor, type Status } from '@/lib/sao-ke';
+
+const HELP = `Cách dùng: doi-soat &lt;sao-ke.csv&gt; --teacher &lt;id&gt; [tuỳ chọn]
+
+Đối chiếu sao kê ngân hàng với hoá đơn học phí. Mặc định chỉ in báo cáo, không ghi gì.
+
+Tuỳ chọn:
+  -t, --teacher &lt;id&gt;  id giáo viên (bắt buộc)
+      --batch &lt;số&gt;    số dòng tra database mỗi lần (mặc định 500)
+      --json          mỗi dòng kết quả là một object JSON
+      --apply         ghi khoản đóng cho các dòng KHOP và THIEU
+  -h, --help          in hướng dẫn này
+
+Kết quả: KHOP (đóng đủ), THIEU (đóng một phần), THUA (chuyển dư, cần xem tay),
+KHONG_RO (không tìm được hoá đơn), TRUNG (số tham chiếu lặp lại trong file),
+DA_GHI (đã ghi ở lần --apply trước).`;
+
+class UsageError extends Error {}
+
+function readOptions(argv: string[]) {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        teacher: { type: 'string', short: 't' },
+        batch: { type: 'string', default: '500' },
+        json: { type: 'boolean', default: false },
+        apply: { type: 'boolean', default: false },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+    });
+  } catch (err) {
+    throw new UsageError((err as Error).message);
+  }
+  const { values: v, positionals } = parsed;
+  if (v.help) return null;
+  if (positionals.length !== 1) throw new UsageError('Cần đúng một file sao kê');
+  const teacherId = Number(v.teacher);
+  if (!Number.isSafeInteger(teacherId) || teacherId &lt; 1) throw new UsageError('--teacher phải là id giáo viên');
+  const batch = Number(v.batch);
+  if (!Number.isInteger(batch) || batch &lt; 1 || batch &gt; 5000) throw new UsageError('--batch phải từ 1 tới 5000');
+  return { file: path.resolve(positionals[0]), teacherId, batch, json: v.json, apply: v.apply };
+}
+
+async function main(argv: string[]): Promise&lt;number&gt; {
+  const o = readOptions(argv);
+  if (!o) {
+    console.log(HELP);
+    return 0;
+  }
+  const count: Record&lt;Status | 'LOI' | 'MOI_GHI', number&gt; = { KHOP: 0, THIEU: 0, THUA: 0, KHONG_RO: 0, TRUNG: 0, DA_GHI: 0, LOI: 0, MOI_GHI: 0 };
+
+  for await (const r of reconcile(readStatement(o.file), reconcileLookup(o.teacherId), o.batch)) {
+    if ('error' in r) {
+      count.LOI++;
+      console.error(`dòng ${r.line}: ${r.error}`);
+      continue;
+    }
+    count[r.status]++;
+    let applied = '';
+    if (o.apply &amp;&amp; r.invoiceId !== null &amp;&amp; (r.status === 'KHOP' || r.status === 'THIEU')) {
+      const res = await recordPayment({
+        teacherId: o.teacherId,
+        invoiceId: r.invoiceId,
+        amount: r.amount,
+        requestId: requestIdFor(r.ref),
+      });
+      applied = res.kind;                 // ok, replay, overpaid, not_found, key_reused
+      if (res.kind === 'ok') count.MOI_GHI++;
+    }
+    console.log(
+      o.json
+        ? JSON.stringify({ ...r, applied: applied || undefined })
+        : [r.line, r.status, r.date, r.ref, r.amount, r.invoiceId ?? '-', r.note, applied].join('\t'),
+    );
+  }
+
+  const summary = Object.entries(count).map(([k, n]) =&gt; `${k} ${n}`).join(', ');
+  console.error(`Xong: ${summary}${o.apply ? '' : '. Chưa ghi gì: chạy lại với --apply để ghi.'}`);
+  return 0;
+}
+
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (err) {
+  console.error(`doi-soat: ${(err as Error).message}`);
+  process.exitCode = err instanceof UsageError ? 2 : 1;
+} finally {
+  await pool.end();      // không đóng pool thì tiến trình đứng chờ mãi
+}</code></pre>
+<p>Thêm vào <code>package.json</code>:</p>
+<pre><code>"doi-soat": "tsx --env-file=.env.local --conditions=react-server scripts/doi-soat.ts"</code></pre>
+<p><code>--env-file</code> nạp <code>DATABASE_URL</code>. <code>--conditions=react-server</code> làm <code>import 'server-only'</code> trong <code>pool.ts</code> và <code>payments.ts</code> thành file rỗng thay vì ném lỗi. Đó là cách gói này phân biệt code chạy trên server với code bị lỡ đưa xuống trình duyệt. Một script dòng lệnh đúng là code chạy trên server.</p>
+
+<p><strong>Bước 5.</strong> Chạy, đối chiếu với dự đoán của bạn:</p>
+<pre><code>$ npm run -s doi-soat -- test/fixtures/sao-ke-mau.csv -t 1
+2	THIEU	2026-11-05	FT1	1500000	1024	còn thiếu 1500000
+3	KHOP	2026-11-06	FT2	3000000	1025	đóng đủ
+4	THUA	2026-11-06	FT3	4000000	1026	chỉ còn thiếu 3000000
+5	KHONG_RO	2026-11-07	FT4	500000	-	không thấy mã HP trong nội dung
+6	TRUNG	2026-11-07	FT1	1500000	-	số tham chiếu lặp lại trong file
+7	KHOP	2026-11-08	FT5	1500000	1024	đóng đủ
+dòng 8: thiếu ngày, số tiền hoặc số tham chiếu, hoặc sai định dạng
+9	KHONG_RO	2026-11-09	FT7	200000	99	không có hoá đơn 99 của bạn
+Xong: KHOP 2, THIEU 1, THUA 1, KHONG_RO 2, TRUNG 1, DA_GHI 0, LOI 1, MOI_GHI 0. Chưa ghi gì: chạy lại với --apply để ghi.</code></pre>
+<p>Thử <code>| grep THUA</code>: dòng "dòng 8" và dòng "Xong" vẫn hiện vì chúng đi stderr. Thử <code>-t 2</code>: mọi hoá đơn thành KHONG_RO, vì chúng không phải của giáo viên 2.</p>
+
+<p><strong>Bước 6.</strong> Ghi thật, hai lần:</p>
+<pre><code>$ npm run -s doi-soat -- test/fixtures/sao-ke-mau.csv -t 1 --apply 2&gt;&amp;1 | tail -1
+Xong: KHOP 2, THIEU 1, THUA 1, KHONG_RO 2, TRUNG 1, DA_GHI 0, LOI 1, MOI_GHI 3
+$ npm run -s doi-soat -- test/fixtures/sao-ke-mau.csv -t 1 --apply 2&gt;&amp;1 | tail -1
+Xong: KHOP 0, THIEU 0, THUA 1, KHONG_RO 2, TRUNG 1, DA_GHI 3, LOI 1, MOI_GHI 0</code></pre>
+<p>Lần hai không ghi gì mới, và báo đúng ba giao dịch đã ghi. Bản đầu tiên của tôi không có loại DA_GHI: lần chạy thứ hai báo cả ba dòng là THUA, vì hoá đơn giờ đã đủ tiền. Không ghi trùng, nhờ <code>request_id</code> UNIQUE của tuần 5, nhưng báo cáo nói sai sự thật, và giáo viên sẽ hoảng khi thấy ba khoản "chuyển dư". Kiểm tra lại bằng SQL:</p>
+<pre><code>SELECT invoice_id, amount FROM payments ORDER BY id;
+ invoice_id | amount
+------------+---------
+       1024 | 1500000
+       1025 | 3000000
+       1024 | 1500000</code></pre>
+
+<h2>Test</h2>
+<p>Lõi được test bằng database giả, nên chạy trong vài trăm mili-giây và không cần Docker:</p>
+<pre><code>// test/sao-ke.test.ts
+import path from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { findInvoiceId, parseAmount, readStatement, reconcile, requestIdFor, type Lookup } from '@/lib/sao-ke';
+
+const SAMPLE = path.join(import.meta.dirname, 'fixtures', 'sao-ke-mau.csv');
+
+describe('parseAmount', () =&gt; {
+  test.each([
+    ['1.500.000', 1_500_000],
+    ['1,500,000', 1_500_000],
+    ['700000', 700_000],
+    ['1.500', 1_500],
+  ])('%s → %i', (raw, n) =&gt; expect(parseAmount(raw)).toBe(n));
+
+  test.each(['1.5tr', '1.50.000', '15.00', '-200.000', '0', ''])('%s → null', (raw) =&gt; {
+    expect(parseAmount(raw)).toBeNull();
+  });
+});
+
+test.each([
+  ['HP 1024 con Lan', 1024],
+  ['hp1025', 1025],
+  ['CK HP-1026 thang 11', 1026],
+  ['chuyen tien hoc', null],
+  ['SHP1024', null],
+])('findInvoiceId(%s) = %s', (content, id) =&gt; expect(findInvoiceId(content)).toBe(id));
+
+test('requestIdFor ổn định và có dạng uuid', () =&gt; {
+  expect(requestIdFor('FT1')).toBe(requestIdFor('FT1'));
+  expect(requestIdFor('FT1')).not.toBe(requestIdFor('FT2'));
+  expect(requestIdFor('FT1')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+});
+
+/** Database giả: hoá đơn 1024–1026 mỗi cái còn thiếu 3.000.000. Ghi lại số lần được gọi. */
+function fakeLookup(recorded: string[] = []) {
+  const calls: number[][] = [];
+  const lookup: Lookup = async (ids, requestIds) =&gt; {
+    calls.push(ids);
+    return {
+      invoices: ids.filter((id) =&gt; id &gt;= 1024 &amp;&amp; id &lt;= 1026).map((id) =&gt; ({ id, remaining: 3_000_000 })),
+      recorded: requestIds.filter((r) =&gt; recorded.includes(r)),
+    };
+  };
+  return { lookup, calls };
+}
+
+async function statuses(lookup: Lookup, batch = 500) {
+  const out: string[] = [];
+  for await (const r of reconcile(readStatement(SAMPLE), lookup, batch)) out.push('error' in r ? `${r.line}:LOI` : `${r.line}:${r.status}`);
+  return out;
+}
+
+test('file mẫu ra đủ các loại, đúng thứ tự dòng', async () =&gt; {
+  expect(await statuses(fakeLookup().lookup)).toEqual([
+    '2:THIEU', '3:KHOP', '4:THUA', '5:KHONG_RO', '6:TRUNG', '7:KHOP', '8:LOI', '9:KHONG_RO',
+  ]);
+});
+
+test('lô nhỏ cho cùng kết quả, mỗi hoá đơn chỉ tra một lần', async () =&gt; {
+  const { lookup, calls } = fakeLookup();
+  expect(await statuses(lookup, 2)).toEqual(await statuses(fakeLookup().lookup, 500));
+  expect(calls.flat().filter((id) =&gt; id === 1024)).toHaveLength(1);
+});
+
+test('giao dịch đã ghi ở lần trước thành DA_GHI', async () =&gt; {
+  const { lookup } = fakeLookup([requestIdFor('FT1'), requestIdFor('FT2')]);
+  const out = await statuses(lookup);
+  expect(out.slice(0, 2)).toEqual(['2:DA_GHI', '3:DA_GHI']);
+});
+
+test('file không tồn tại thì ném ENOENT', async () =&gt; {
+  const run = async () =&gt; { for await (const _ of readStatement('khong-co.csv')) void _; };
+  await expect(run()).rejects.toMatchObject({ code: 'ENOENT' });
+});</code></pre>
+<p>Test "lô nhỏ cho cùng kết quả" bắt được loại lỗi khó thấy nhất: chạy với lô 2 dòng thì ranh giới lô rơi vào giữa hai lần trả cho hoá đơn 1024. Nếu <code>remaining</code> bị tra lại mỗi lô, kết quả sẽ khác. Thêm một test CLI chạy <code>--apply</code> hai lần trên <code>hocphi_test</code> theo cách của bài test CLI, kiểm <code>MOI_GHI 3</code> rồi <code>MOI_GHI 0</code>.</p>
+
+<h2>Đo trên file lớn</h2>
+<p>Chạy với file 500.000 dòng của bài stream và database thật, chỉ xem, không ghi:</p>
+<div class="tbl"><table>
+<thead><tr><th>File</th><th>Thời gian</th><th>Bộ nhớ đỉnh</th></tr></thead>
+<tbody>
+<tr><td>39MB, 500.000 dòng</td><td>khoảng 8 giây</td><td>khoảng 225MB</td></tr>
+<tr><td>77MB, 1.000.000 dòng</td><td>khoảng 15 giây</td><td>khoảng 270MB</td></tr>
+</tbody>
+</table></div>
+<p>Hai điều đọc ra từ bảng. Thứ nhất, file gấp đôi mà bộ nhớ không gấp đôi: phần đọc file đúng là chạy theo stream. Khoảng 90MB trong đó là <code>tsx</code>, <code>pg</code> và csv-parse, có sẵn trước khi đọc dòng nào: đo bằng cách chạy một script chỉ import rồi thoát. Thứ hai, bộ nhớ vẫn tăng chừng 50MB khi thêm 500.000 dòng. Thủ phạm là <code>seenRefs</code>: nó nhớ mọi số tham chiếu để phát hiện TRUNG. Với sao kê thật của một giáo viên, vài trăm dòng mỗi tháng, đó là vài chục KB và hoàn toàn ổn. Nếu một ngày bạn phải đối soát cả triệu giao dịch, bỏ <code>Set</code> đó và để <code>request_id</code> UNIQUE trong database bắt dòng trùng. Viết điều này vào README: đó là một đánh đổi bạn đã đo và cố ý chọn, không phải điều bạn chưa nghĩ tới.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Số tiền lớn hơn số còn thiếu thì ghi phần còn thiếu, phần dư để sau."</span><span class="fix">Máy không biết phần dư là đóng trước tháng sau, đóng hộ em, hay chuyển nhầm. Chỉ tự ghi khi chắc chắn, trường hợp THUA để giáo viên quyết.</span></p>
+  <p><span class="wrong">"Chạy lại --apply thì UNIQUE đã chặn ghi trùng, báo cáo không cần biết."</span><span class="fix">Dữ liệu đúng nhưng báo cáo sai: khoản đã ghi bị báo là THUA. Tra luôn request_id đã có để báo DA_GHI.</span></p>
+  <p><span class="wrong">"Tra hoá đơn mỗi dòng một câu SQL cho đơn giản."</span><span class="fix">500.000 dòng là 500.000 lần đi về database. Gom lô 500 dòng và dùng = ANY($1): hai câu SQL mỗi lô.</span></p>
+  <p><span class="wrong">"Script xong việc thì tự thoát."</span><span class="fix">Pool vẫn giữ kết nối mở, và Node không thoát khi còn kết nối. Gọi pool.end() trong finally.</span></p>
+  <p><span class="wrong">"createReadStream(file).pipe(parser) rồi for await là đủ."</span><span class="fix">.pipe() không chuyển lỗi đọc file sang parser. Sai tên file là chết với Unhandled 'error' event. Dùng pipeline.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Vì sao mã idempotency lấy từ số tham chiếu ngân hàng, không phải <code>crypto.randomUUID()</code>?</summary><div><p>Mã ngẫu nhiên khác nhau mỗi lần chạy, nên chạy lại sẽ ghi trùng. Băm số tham chiếu luôn ra cùng một uuid cho cùng một giao dịch, nên lần chạy thứ hai rơi vào nhánh <code>replay</code> của tuần 5.</p></div></details>
+<details><summary>Phụ huynh chuyển 1.500.000 hai lần cho hoá đơn 3.000.000, trong cùng một file. Nếu không có <code>Map remaining</code>, dòng thứ hai bị báo gì ở chế độ xem?</summary><div><p>THIEU, vì database chưa có khoản nào (chưa <code>--apply</code>) nên vẫn thấy còn thiếu 3.000.000. Đúng ra phải là KHOP. <code>remaining</code> trừ dần trong lúc đọc file.</p></div></details>
+<details><summary>Lệnh chạy xong, in "Xong", nhưng terminal đứng im không trả dấu nhắc. Thiếu gì?</summary><div><p><code>pool.end()</code>. Pool còn kết nối mở nên Node không thoát.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Kể về một tính năng xử lý file bạn đã làm.</summary><div><p>Tôi viết lệnh đối soát sao kê ngân hàng cho công cụ học phí. Nó đọc CSV bằng stream qua csv-parse, xử lý BOM và số tiền kiểu Việt Nam, tra database theo lô 500 dòng, và xếp mỗi giao dịch vào đóng đủ, đóng thiếu, chuyển dư, không rõ, trùng, hoặc đã ghi. Mặc định chỉ in báo cáo, cờ <code>--apply</code> mới ghi, qua cùng hàm ghi khoản đóng có transaction và khoá dòng mà API dùng. Mã idempotency được băm từ số tham chiếu ngân hàng nên chạy lại không bao giờ ghi trùng. Tôi đo trên file một triệu dòng: phần đọc file không tăng bộ nhớ theo cỡ file, còn tập số tham chiếu để phát hiện trùng thì có, và tôi ghi rõ đánh đổi đó trong README.</p></div></details>
+  <details><summary>Làm sao để một job nhập dữ liệu chạy lại được an toàn?</summary><div><p>Mỗi bản ghi cần một khoá tự nhiên ổn định, ở đây là số tham chiếu ngân hàng, và database có ràng buộc UNIQUE trên khoá đó, để ghi lần hai bị chặn ở tầng dữ liệu chứ không dựa vào code nhớ. Rồi job tra trước những khoá đã có để báo đúng "đã ghi" thay vì báo lỗi. Thêm chế độ xem trước để người dùng kiểm kết quả trước khi ghi.</p></div></details>
+  <details><summary>Vì sao dùng lại <code>recordPayment</code> chứ không viết <code>INSERT</code> thẳng trong script cho nhanh?</summary><div><p>Vì mọi quy tắc nghiệp vụ nằm trong hàm đó: kiểm hoá đơn thuộc giáo viên, khoá dòng để không đóng vượt, idempotency. Viết <code>INSERT</code> riêng là có hai đường ghi tiền, và sớm muộn một đường sẽ thiếu một quy tắc. Script và API chỉ khác cách nhận đầu vào, còn đường ghi dữ liệu phải là một.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Đọc bằng stream, tra database theo lô, phân loại theo thứ tự file, và chỉ tự ghi khi máy chắc chắn: KHOP và THIEU.</li>
+<li>Mã idempotency băm từ số tham chiếu ngân hàng, ghi qua <code>recordPayment</code> của tuần 5, nên chạy lại không ghi trùng và báo đúng DA_GHI.</li>
+<li>Dùng <code>pipeline</code> để lỗi đọc file tới được vòng lặp, và luôn <code>pool.end()</code> trong <code>finally</code>.</li>
+</ol>
+</div>
