@@ -23,18 +23,56 @@ npm run dev          # http://localhost:3000
 | `npm run typecheck` | Sinh kiểu route của Next.js rồi kiểm tra TypeScript |
 | `npm run lint` | ESLint |
 
-## Đưa lên mạng
+## Deploy và CI/CD
 
-Đây là app tĩnh, deploy được ở bất kỳ đâu chạy Next.js. Cách nhanh nhất là Vercel: đẩy repo lên GitHub, rồi bấm "Import Project" trên vercel.com. Gói Hobby miễn phí chỉ dành cho dự án cá nhân, phi thương mại. Trang học của riêng bạn thuộc loại này.
+GitHub Actions (`.github/workflows/ci.yml`) làm hai việc:
 
-```bash
-git add -A && git commit -m "feat: lộ trình học"
-gh repo create lo-trinh-pe --private --source=. --push
-```
+| Khi nào | Làm gì |
+| --- | --- |
+| Mở hoặc cập nhật pull request vào `main` | Lint, typecheck, test, build. Kiểm PR có thêm file trong `changelog/` |
+| Merge (push) vào `main` | Chạy lại các kiểm tra trên, xanh thì deploy production lên Vercel |
+| Bấm "Run workflow" ở tab Actions | Deploy lại bản đang ở `main` |
+
+`vercel.json` tắt việc Vercel tự deploy nhánh `main`, nên production chỉ lên khi CI xanh. Các nhánh khác vẫn có bản preview nếu repo đã nối với Vercel.
+
+### Thiết lập một lần
+
+1. Tạo project trên Vercel và nối nó với thư mục này. Lệnh tạo file `.vercel/project.json` chứa `orgId` và `projectId`. File này đã nằm trong `.gitignore`.
+
+   ```bash
+   npx vercel@65.16.0 link
+   ```
+
+2. Tạo token ở [vercel.com/account/tokens](https://vercel.com/account/tokens).
+3. Trên GitHub, vào Settings → Secrets and variables → Actions, thêm ba secret: `VERCEL_TOKEN` (token vừa tạo), `VERCEL_ORG_ID` và `VERCEL_PROJECT_ID` (lấy từ `.vercel/project.json`).
+4. Nên bật branch protection cho `main` (Settings → Branches), đánh dấu hai check "Lint, typecheck, test, build" và "Có file changelog mới" là bắt buộc, để không ai merge được khi CI đỏ.
+
+Gói Hobby miễn phí của Vercel chỉ dành cho dự án cá nhân, phi thương mại. Trang học của riêng bạn thuộc loại này.
+
+## Changelog
+
+Mỗi tính năng hay sửa lỗi có một file riêng trong `changelog/`, tên `YYYY-MM-DD-<ten-ngan>.md`, chép từ `changelog/_mau.md`. Mỗi thay đổi một file chứ không chung một `CHANGELOG.md`, để hai nhánh làm song song không xung đột khi merge.
+
+| Phần | Viết gì |
+| --- | --- |
+| `ngay`, `loai` | Ngày và loại: `feat`, `fix`, `docs`, `chore` |
+| `# Tiêu đề` | Một dòng nói thay đổi làm gì |
+| `## Đã làm` | Gạch đầu dòng từng thay đổi |
+| `## Vì sao` | Vấn đề gì, ai cần |
+| `## Cần biết` | Việc phải làm tay, giới hạn, việc để sau |
+
+CI báo đỏ nếu pull request không thêm file changelog nào. Thay đổi quá nhỏ để ghi (sửa lỗi chính tả, nâng phiên bản gói) thì gắn nhãn `skip-changelog` cho PR. `npm run test:run` kiểm định dạng của mọi file trong thư mục.
 
 ## Cấu trúc
 
 ```
+.github/
+  workflows/ci.yml                 ← CI cho pull request, deploy Vercel khi merge vào main
+  pull_request_template.md         ← mẫu PR, có ô nhắc changelog
+changelog/
+  _mau.md                          ← mẫu một file changelog
+  YYYY-MM-DD-<ten-ngan>.md         ← mỗi tính năng hay sửa lỗi một file
+vercel.json                        ← tắt Vercel tự deploy main, để production đi qua CI
 src/
   app/
     page.tsx                       ← trang chủ: bản đồ lộ trình 52 tuần
