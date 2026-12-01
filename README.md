@@ -37,14 +37,14 @@ GitHub Actions (`.github/workflows/ci.yml`) làm hai việc:
 
 ### Thiết lập một lần
 
-1. Tạo project trên Vercel và nối nó với thư mục này. Lệnh tạo file `.vercel/project.json` chứa `orgId` và `projectId`. File này đã nằm trong `.gitignore`.
+1. Tạo project trên Vercel và nối nó với thư mục này. Lệnh tạo file `.vercel/project.json` chứa `orgId` và `projectId`, hoặc `.vercel/repo.json` chứa `orgId` và `id` nếu project đã nối với repo GitHub từ trước. Thư mục `.vercel` đã nằm trong `.gitignore`.
 
    ```bash
    npx vercel@65.16.0 link
    ```
 
 2. Tạo token ở [vercel.com/account/tokens](https://vercel.com/account/tokens).
-3. Trên GitHub, vào Settings → Secrets and variables → Actions, thêm ba secret: `VERCEL_TOKEN` (token vừa tạo), `VERCEL_ORG_ID` và `VERCEL_PROJECT_ID` (lấy từ `.vercel/project.json`).
+3. Trên GitHub, vào Settings → Secrets and variables → Actions, thêm ba secret: `VERCEL_TOKEN` (token vừa tạo), `VERCEL_ORG_ID` và `VERCEL_PROJECT_ID` (lấy từ file ở bước 1).
 4. Nên bật branch protection cho `main` (Settings → Branches), đánh dấu hai check "Lint, typecheck, test, build" và "Có file changelog mới" là bắt buộc, để không ai merge được khi CI đỏ.
 
 Gói Hobby miễn phí của Vercel chỉ dành cho dự án cá nhân, phi thương mại. Trang học của riêng bạn thuộc loại này.

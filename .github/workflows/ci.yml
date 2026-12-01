@@ -6,8 +6,8 @@
 #
 # Cần ba secret trong Settings → Secrets and variables → Actions:
 #   VERCEL_TOKEN       token tạo ở https://vercel.com/account/tokens
-#   VERCEL_ORG_ID      "orgId" trong .vercel/project.json sau khi chạy `npx vercel link`
-#   VERCEL_PROJECT_ID  "projectId" trong cùng file đó
+#   VERCEL_ORG_ID      "orgId" trong .vercel/project.json (hoặc .vercel/repo.json) sau khi chạy `npx vercel link`
+#   VERCEL_PROJECT_ID  "projectId" trong project.json, hoặc "id" trong repo.json
 name: CI/CD
 
 on:
