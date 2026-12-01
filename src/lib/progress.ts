@@ -4,10 +4,17 @@ import { useSyncExternalStore } from 'react';
 
 /** Tiến độ học lưu trong localStorage của trình duyệt này. */
 /** `map` là các mục đã xong trên bản đồ Full Stack (/ban-do), theo id của mục. */
-type Progress = { done: Record<string, boolean>; goals: Record<string, boolean>; map: Record<string, boolean> };
+/** `quiz` là điểm trắc nghiệm theo chủ đề (`tuần/slug`): lần gần nhất và cao nhất. */
+export type QuizScore = { last: number; best: number; total: number };
+type Progress = {
+  done: Record<string, boolean>;
+  goals: Record<string, boolean>;
+  map: Record<string, boolean>;
+  quiz: Record<string, QuizScore>;
+};
 
 const KEY = 'pe-roadmap-progress-v1';
-const EMPTY: Progress = { done: {}, goals: {}, map: {} };
+const EMPTY: Progress = { done: {}, goals: {}, map: {}, quiz: {} };
 const listeners = new Set<() => void>();
 let cache: Progress | null = null;
 
@@ -52,6 +59,12 @@ export function useProgress() {
     toggleMap(id: string) {
       const p = read();
       write({ ...p, map: { ...p.map, [id]: !p.map[id] } });
+    },
+    saveQuiz(key: string, score: number, total: number) {
+      const p = read();
+      const prev = p.quiz[key];
+      const best = prev && prev.total === total ? Math.max(prev.best, score) : score;
+      write({ ...p, quiz: { ...p.quiz, [key]: { last: score, best, total } } });
     },
   };
 }

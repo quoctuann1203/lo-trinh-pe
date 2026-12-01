@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { GoalsChecklist } from '@/components/ProgressControls';
-import { getWeek, TOTAL_WEEKS } from '@/lib/content';
+import { GoalsChecklist, QuizScores } from '@/components/ProgressControls';
+import { getQuiz, getWeek, TOTAL_WEEKS } from '@/lib/content';
 
 export async function generateMetadata({ params }: PageProps<'/tuan/[week]'>): Promise<Metadata> {
   const { week } = await params;
@@ -72,7 +72,22 @@ export default async function WeekOverview({ params }: PageProps<'/tuan/[week]'>
         <li>Đọc phần giải thích, gõ lại code ví dụ và chạy thử. Đừng chỉ đọc.</li>
         <li>Đọc phần bút đỏ: những câu nghe có vẻ đúng nhưng sai, và người phỏng vấn hay gài.</li>
         <li>Với mỗi câu hỏi phỏng vấn, tự trả lời thành tiếng trong 60 giây rồi mới mở cách trả lời.</li>
+        <li>Làm phần trắc nghiệm cuối bài. Câu nào sai thì đọc giải thích, rồi tìm lại đoạn đó trong bài.</li>
       </ol>
+
+      <h2>Trắc nghiệm ôn tập</h2>
+      <p>
+        Mỗi chủ đề có một bộ trắc nghiệm ở cuối bài. Điểm cao nhất được lưu trong trình duyệt này. Muốn ôn cả tuần một
+        lượt, dùng <Link href={`/on-tap?tuan=${week.number}`}>trang ôn tập</Link> để trộn câu hỏi của 8 chủ đề.
+      </p>
+      <QuizScores
+        week={week.number}
+        topics={week.topics.map((t) => ({
+          slug: t.slug,
+          navTitle: t.navTitle,
+          count: getQuiz(week.number, t.slug).length,
+        }))}
+      />
       <div className="finish">
         <span />
         <Link className="btn" href={`/tuan/${week.number}/${week.topics[0].slug}`}>

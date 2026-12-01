@@ -5,10 +5,27 @@ import { week2 } from '@/content/week-2';
 import { week3 } from '@/content/week-3';
 import { week4 } from '@/content/week-4';
 import { week5 } from '@/content/week-5';
-import type { Topic, Week } from '@/content/types';
+import { week6 } from '@/content/week-6';
+import { quiz as quiz1 } from '@/content/week-1/quiz';
+import { quiz as quiz2 } from '@/content/week-2/quiz';
+import { quiz as quiz3 } from '@/content/week-3/quiz';
+import { quiz as quiz4 } from '@/content/week-4/quiz';
+import { quiz as quiz5 } from '@/content/week-5/quiz';
+import { quiz as quiz6 } from '@/content/week-6/quiz';
+import type { QuizQuestion, Topic, Week, WeekQuiz } from '@/content/types';
 
-/** Các tuần đã soạn. Thêm tuần mới: tạo week-N.ts + thư mục week-N/ rồi thêm vào đây. */
-export const weeks: Week[] = [week1, week2, week3, week4, week5];
+/**
+ * Các tuần đã soạn. Thêm tuần mới: tạo week-N.ts, thư mục week-N/ (bài HTML và quiz.ts),
+ * rồi thêm vào `weeks` và `quizzes`.
+ */
+export const weeks: Week[] = [week1, week2, week3, week4, week5, week6];
+
+/** Trắc nghiệm theo số tuần. */
+export const quizzes: Record<number, WeekQuiz> = { 1: quiz1, 2: quiz2, 3: quiz3, 4: quiz4, 5: quiz5, 6: quiz6 };
+
+export function getQuiz(weekNumber: number, slug: string): QuizQuestion[] {
+  return quizzes[weekNumber]?.[slug] ?? [];
+}
 
 export const TOTAL_WEEKS = 52;
 

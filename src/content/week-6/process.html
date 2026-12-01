@@ -1,0 +1,165 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Một chương trình dòng lệnh nhận <strong>tham số</strong> và <strong>biến môi trường</strong>, đọc từ <strong>stdin</strong>, in kết quả ra <strong>stdout</strong>, in lỗi và thông báo ra <strong>stderr</strong>, rồi kết thúc với một <strong>mã thoát</strong>: 0 là thành công, khác 0 là có chuyện. Trong Node, cả năm thứ nằm trên <code>process</code>.</p>
+<p>Hình dung một quầy giao dịch ngân hàng. Tờ phiếu bạn điền là tham số. Quy định chung của chi nhánh là biến môi trường. Giấy tờ trả cho bạn là stdout. Lời nhân viên dặn "thiếu chữ ký" là stderr. Còn con dấu "Đã xử lý" hay "Từ chối" là mã thoát: người sau chỉ cần nhìn con dấu, không cần đọc hết giấy tờ.</p>
+</div>
+
+<h2>Vì sao cần tách stdout, stderr và mã thoát</h2>
+<p>Thử một CLI in mọi thứ bằng <code>console.log</code> và luôn kết thúc bình thường:</p>
+<pre><code>console.log('Đang đọc sao-ke.csv...');
+console.log('KHOP\tFT001\t1500000');
+console.log('Lỗi: dòng 8 sai định dạng');</code></pre>
+<p>Người dùng muốn lấy riêng các dòng khớp sang file khác: <code>doi-soat sao-ke.csv &gt; ket-qua.tsv</code>. File kết quả giờ lẫn cả "Đang đọc…" lẫn "Lỗi…", và chương trình đọc file đó sẽ vấp. Rồi một script tự động chạy CLI này mỗi tối. Nó không có cách nào biết CLI chạy thành công hay thất bại, vì lần nào CLI cũng kết thúc "bình thường". Script cứ thế gửi báo cáo rỗng cho giáo viên.</p>
+<p>Unix giải quyết chuyện này từ những năm 1970: dữ liệu một đường, thông báo một đường, và một con số để máy đọc. Mọi công cụ bạn dùng hằng ngày, từ <code>git</code>, <code>npm</code> tới <code>grep</code>, đều theo quy ước đó.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt><code>process.argv</code></dt><dd>Mảng chuỗi: phần tử 0 là đường dẫn tới <code>node</code>, phần tử 1 là file script, từ phần tử 2 trở đi là những gì người dùng gõ. Nên luôn dùng <code>process.argv.slice(2)</code>.</dd>
+<dt><code>process.env</code></dt><dd>Object chứa biến môi trường, mọi giá trị đều là chuỗi hoặc <code>undefined</code>. Nơi để token, URL database, những thứ không nên gõ trên dòng lệnh.</dd>
+<dt>stdin, stdout, stderr</dt><dd>Ba luồng chuẩn mà hệ điều hành mở sẵn cho mọi chương trình, đánh số 0, 1, 2. Mặc định stdin là bàn phím, stdout và stderr đều hiện ra terminal.</dd>
+<dt>Chuyển hướng <code>&gt;</code>, <code>2&gt;</code></dt><dd><code>&gt; file</code> đưa stdout vào file. <code>2&gt; file</code> đưa stderr vào file. <code>2&gt;&amp;1</code> gộp stderr vào chỗ stdout đang đi.</dd>
+<dt>Pipe <code>|</code></dt><dd>Nối stdout của chương trình này vào stdin của chương trình sau. stderr không đi qua pipe mà vẫn hiện ra terminal.</dd>
+<dt>Mã thoát (exit code)</dt><dd>Số nguyên 0–255 chương trình trả về khi kết thúc. Xem bằng <code>echo $?</code> ngay sau lệnh. 0 là thành công.</dd>
+<dt><code>process.exitCode</code></dt><dd>Gán mã thoát mà không dừng chương trình ngay. Node sẽ thoát với mã đó khi đã làm xong mọi việc, kể cả in nốt dữ liệu.</dd>
+</dl>
+
+<h2>Năm kênh hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Shell tách dòng lệnh</strong> thành các từ, xử lý dấu nháy và <code>$BIEN</code>, rồi chạy <code>node</code> với các từ đó. Node đặt chúng vào <code>process.argv</code>.</li>
+<li><strong>Chương trình con thừa hưởng biến môi trường</strong> của shell. Thêm biến chỉ cho một lần chạy: <code>GITHUB_TOKEN=abc node gh-top.ts</code>.</li>
+<li><strong>Shell nối ba luồng</strong> vào terminal, file hoặc pipe, tuỳ <code>&gt;</code>, <code>2&gt;</code>, <code>|</code> bạn viết. Chương trình không cần biết nó đang ghi vào đâu.</li>
+<li><strong>Chương trình chạy</strong>, ghi dữ liệu vào stdout và thông báo vào stderr.</li>
+<li><strong>Chương trình kết thúc</strong> với một mã thoát. Shell lưu nó vào <code>$?</code>. Lệnh <code>a &amp;&amp; b</code> chỉ chạy <code>b</code> khi <code>a</code> trả 0.</li>
+</ol>
+<figure>
+<svg viewBox="0 0 640 200" role="img" aria-label="Chương trình nhận argv, env, stdin; in stdout vào pipe, stderr ra terminal, và trả mã thoát">
+  <rect class="svg-accent" x="250" y="60" width="140" height="70" rx="6"/>
+  <text class="svg-t" x="320" y="92" text-anchor="middle" font-size="15" font-weight="700">doi-soat</text>
+  <text class="svg-s" x="320" y="112" text-anchor="middle" font-size="12">chương trình Node</text>
+  <text class="svg-t" x="20" y="50" font-size="13">argv: sao-ke.csv --json</text>
+  <text class="svg-t" x="20" y="98" font-size="13">env: DATABASE_URL=…</text>
+  <text class="svg-t" x="20" y="146" font-size="13">stdin (0)</text>
+  <path class="svg-line" d="M180 46 L250 78 M180 94 L250 94 M90 140 L250 112"/>
+  <path class="svg-line" d="M390 80 L470 50"/>
+  <text class="svg-t" x="476" y="46" font-size="13">stdout (1) → | grep THUA</text>
+  <path class="svg-line" d="M390 100 L470 100"/>
+  <text class="svg-t" x="476" y="104" font-size="13">stderr (2) → terminal</text>
+  <rect class="svg-good" x="470" y="130" width="150" height="40" rx="6"/>
+  <text class="svg-t" x="545" y="155" text-anchor="middle" font-size="13">mã thoát → $?</text>
+  <path class="svg-line" d="M390 118 L470 150"/>
+</svg>
+<figcaption>Dữ liệu đi stdout để chương trình sau đọc. Thông báo và lỗi đi stderr để người đọc. Mã thoát để máy biết kết quả.</figcaption>
+</figure>
+
+<h2>Làm thử: thấy tận mắt ba đầu ra</h2>
+<p><strong>Bước 1.</strong> Tạo <code>scripts/ba-kenh.ts</code>:</p>
+<pre><code>console.log('argv:', process.argv.slice(2));
+console.log('TEN =', process.env.TEN ?? '(chưa đặt)');
+console.log('du lieu 1');                 // stdout
+console.error('thong bao: dang chay');    // stderr
+console.log('du lieu 2');                 // stdout
+if (process.argv.includes('--hong')) process.exitCode = 1;</code></pre>
+<p><strong>Bước 2.</strong> Chạy từng lệnh, đoán trước kết quả rồi mới xem:</p>
+<pre><code>$ npx tsx scripts/ba-kenh.ts a "b c" --hong
+argv: [ 'a', 'b c', '--hong' ]
+TEN = (chưa đặt)
+du lieu 1
+thong bao: dang chay
+du lieu 2
+$ echo $?
+1
+
+$ TEN=Lan npx tsx scripts/ba-kenh.ts 2&gt;/dev/null      # bỏ stderr
+argv: []
+TEN = Lan
+du lieu 1
+du lieu 2
+
+$ npx tsx scripts/ba-kenh.ts &gt; out.txt                # stdout vào file
+thong bao: dang chay                                  # chỉ stderr còn hiện ra
+
+$ npx tsx scripts/ba-kenh.ts | grep du                # pipe chỉ nhận stdout
+thong bao: dang chay
+du lieu 1
+du lieu 2</code></pre>
+<p>Để ý <code>"b c"</code> đến tay bạn là <em>một</em> phần tử: shell đã xử lý dấu nháy. Và trong lệnh cuối, dòng "thong bao" vẫn hiện ra dù <code>grep du</code> không khớp nó, vì stderr không đi qua pipe.</p>
+<p><strong>Bước 3.</strong> Dùng mã thoát trong shell:</p>
+<pre><code>$ npx tsx scripts/ba-kenh.ts --hong &amp;&amp; echo "chạy tiếp"     # không in "chạy tiếp"
+$ npx tsx scripts/ba-kenh.ts &amp;&amp; echo "chạy tiếp"            # in "chạy tiếp"</code></pre>
+
+<h2>Quy ước mã thoát</h2>
+<div class="tbl"><table>
+<thead><tr><th>Mã</th><th>Nghĩa</th><th>Ví dụ trong tuần này</th></tr></thead>
+<tbody>
+<tr><td><code>0</code></td><td>Thành công</td><td>gh-top in xong bảng repo</td></tr>
+<tr><td><code>1</code></td><td>Lỗi lúc chạy</td><td>Mất mạng, GitHub hết lượt, không đọc được file</td></tr>
+<tr><td><code>2</code></td><td>Gõ sai cách dùng</td><td>Thiếu <code>--from</code>, cờ không tồn tại, ngày sai định dạng</td></tr>
+<tr><td><code>130</code></td><td>Bị dừng bằng Ctrl+C</td><td>Shell tự đặt: 128 + số của tín hiệu SIGINT (2)</td></tr>
+</tbody>
+</table></div>
+<p>Không có luật nào bắt buộc 1 và 2 như trên, nhưng rất nhiều công cụ quen thuộc theo đúng quy ước này. Quan trọng nhất: thành công là 0, mọi kiểu thất bại là khác 0.</p>
+
+<h2><code>exitCode</code> hay <code>exit()</code></h2>
+<pre><code>// Nên: đặt mã rồi để chương trình tự kết thúc
+console.log(bigReport);
+process.exitCode = 1;
+
+// Cẩn thận: dừng ngay lập tức
+console.log(bigReport);
+process.exit(1);</code></pre>
+<p>Tài liệu của Node ghi rõ: <code>process.exit()</code> bắt tiến trình dừng ngay cả khi còn việc bất đồng bộ đang chờ, kể cả dữ liệu chưa ghi xong ra stdout. Khi stdout là pipe hoặc file, việc ghi có thể chưa xong lúc bạn gọi <code>exit()</code>, và phần cuối báo cáo biến mất. Gán <code>process.exitCode</code> rồi để hàm <code>main</code> kết thúc tự nhiên thì không bao giờ gặp chuyện đó.</p>
+
+<h2>Một khung CLI dùng cho cả tuần</h2>
+<pre><code>async function main(args: string[]): Promise&lt;number&gt; {
+  // ... làm việc, trả 0 nếu ổn
+  return 0;
+}
+
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (err) {
+  console.error(`doi-ten: ${(err as Error).message}`);   // một dòng, có tên chương trình
+  process.exitCode = 1;
+}</code></pre>
+<p>Báo lỗi bắt đầu bằng tên chương trình, như <code>git</code> và <code>ls</code> vẫn làm, để khi CLI chạy trong một script dài người ta biết lỗi từ đâu ra. Người dùng không cần stack trace. Nếu muốn xem khi gỡ lỗi, in thêm stack khi có biến <code>DEBUG=1</code>.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Lệnh <code>doi-soat</code> ở Thứ Bảy theo đúng khung này:</p>
+<ul>
+<li><strong>stdout</strong>: mỗi dòng sao kê một dòng kết quả, ngăn bằng tab. Giáo viên có thể <code>| grep THUA</code> để xem các khoản chuyển dư, hoặc <code>&gt; bao-cao.tsv</code> rồi mở bằng Excel.</li>
+<li><strong>stderr</strong>: "Đã đọc 12.000 dòng…", bảng tổng kết cuối cùng, và cảnh báo dòng hỏng.</li>
+<li><strong>Mã thoát</strong>: 0 khi đối soát xong, 1 khi không mở được file hay mất kết nối database, 2 khi gõ sai tham số.</li>
+<li><strong>Biến môi trường</strong>: <code>DATABASE_URL</code> đọc từ <code>.env.local</code> bằng <code>node --env-file</code>, không bao giờ gõ mật khẩu trên dòng lệnh, vì dòng lệnh nằm lại trong lịch sử shell.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"console.error chỉ dành cho lỗi thật sự."</span><span class="fix">stderr dành cho mọi thứ người đọc chứ không phải chương trình đọc: tiến độ, cảnh báo, tổng kết. stdout chỉ để dữ liệu.</span></p>
+  <p><span class="wrong">"In lỗi ra màn hình là đủ, mã thoát không quan trọng."</span><span class="fix">Script, CI và lệnh &amp;&amp; chỉ nhìn mã thoát. In lỗi mà trả 0 thì CI báo xanh trong khi việc đã hỏng.</span></p>
+  <p><span class="wrong">"Gọi process.exit(1) ngay khi gặp lỗi cho gọn."</span><span class="fix">exit() có thể cắt mất dữ liệu đang ghi dở ra stdout và bỏ qua mọi finally đang chờ. Gán process.exitCode rồi để main kết thúc.</span></p>
+  <p><span class="wrong">"process.env.LIMIT là số 10 vì mình đặt LIMIT=10."</span><span class="fix">Biến môi trường luôn là chuỗi. process.env.LIMIT là '10', phải tự đổi và kiểm tra.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Chạy <code>node app.ts a b</code>. <code>process.argv[2]</code> là gì?</summary><div><p><code>'a'</code>. Phần tử 0 là đường dẫn tới <code>node</code>, phần tử 1 là đường dẫn tới <code>app.ts</code>.</p></div></details>
+<details><summary>Lệnh <code>doi-soat x.csv | grep THUA</code> vẫn hiện dòng "Đã đọc 9 dòng" trên terminal. Vì sao?</summary><div><p>Dòng đó được in ra stderr. Pipe chỉ nối stdout sang <code>grep</code>, còn stderr vẫn đi thẳng ra terminal. Đó đúng là điều bạn muốn.</p></div></details>
+<details><summary>CLI của bạn in "Lỗi: không mở được file" nhưng CI vẫn báo xanh. Thiếu gì?</summary><div><p>Thiếu mã thoát khác 0. CI chỉ nhìn mã thoát. Gán <code>process.exitCode = 1</code> khi có lỗi.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Khác nhau giữa stdout và stderr? Khi nào in vào cái nào?</summary><div><p>Cả hai đều mặc định hiện ra terminal, nhưng là hai luồng riêng mà người dùng chuyển hướng riêng được. Tôi in vào stdout chỉ những gì là kết quả, những thứ một chương trình khác có thể đọc tiếp qua pipe. Tiến độ, cảnh báo, tổng kết và lỗi tôi in ra stderr. Nhờ vậy <code>cli &gt; out.json</code> cho ra một file JSON sạch, trong khi người dùng vẫn thấy thông báo trên màn hình.</p></div></details>
+  <details><summary>Mã thoát là gì và vì sao nó quan trọng?</summary><div><p>Là con số chương trình trả về khi kết thúc: 0 là thành công, khác 0 là thất bại. Shell, CI và các script khác dựa vào nó để quyết định có chạy bước tiếp theo hay không. Trong CLI của mình tôi dùng 1 cho lỗi lúc chạy và 2 cho lỗi gõ sai tham số, và tôi gán <code>process.exitCode</code> thay vì gọi <code>process.exit()</code>, để dữ liệu đang ghi ra stdout không bị cắt.</p></div></details>
+  <details><summary>Bạn truyền thông tin bí mật như token cho một CLI thế nào?</summary><div><p>Qua biến môi trường, ví dụ <code>GITHUB_TOKEN</code>, hoặc file <code>.env</code> nạp bằng <code>node --env-file</code>, không qua tham số dòng lệnh. Tham số nằm lại trong lịch sử shell và hiện ra với người khác trên cùng máy qua lệnh <code>ps</code>. Tôi cũng không bao giờ in token ra log.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Dữ liệu ra stdout, mọi thứ cho người đọc ra stderr. Pipe và <code>&gt;</code> chỉ lấy stdout.</li>
+<li>Mã thoát 0 là thành công, khác 0 là thất bại. Dùng <code>process.exitCode</code>, tránh <code>process.exit()</code>.</li>
+<li><code>process.argv.slice(2)</code> là những gì người dùng gõ, <code>process.env</code> toàn là chuỗi, bí mật đi qua biến môi trường.</li>
+</ol>
+</div>

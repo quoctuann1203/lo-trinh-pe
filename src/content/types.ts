@@ -21,6 +21,23 @@ export type Topic = {
   videoNote?: string | null;
 };
 
+/**
+ * Một câu trắc nghiệm. Mọi chuỗi cho phép HTML nội tuyến như <code>.
+ * Đáp án đúng viết riêng ở `correct`; lúc hiển thị, các lựa chọn được đảo thứ tự,
+ * nên người viết không phải lo đáp án đúng luôn nằm ở vị trí A.
+ */
+export type QuizQuestion = {
+  q: string;
+  correct: string;
+  /** 2–3 đáp án sai, mỗi cái là một hiểu nhầm có thật, không phải câu đùa. */
+  wrong: string[];
+  /** Vì sao đáp án đúng là đúng, và các đáp án sai sai ở đâu. Hiện sau khi chọn. */
+  explain: string;
+};
+
+/** Trắc nghiệm của một tuần: slug chủ đề → các câu hỏi. Nằm ở src/content/week-N/quiz.ts */
+export type WeekQuiz = Record<string, QuizQuestion[]>;
+
 export type Block = { time: string; text: string };
 
 export type Session = {

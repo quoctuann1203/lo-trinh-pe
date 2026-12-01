@@ -1,0 +1,116 @@
+# CI/CD của lộ trình học.
+#
+# - Pull request vào main: chạy lint, typecheck, test, build, và đòi một file mới trong changelog/.
+# - Merge (push) vào main: chạy lại kiểm tra, xanh thì deploy production lên Vercel.
+# - Chạy tay từ tab Actions (workflow_dispatch) để deploy lại bản đang ở main.
+#
+# Cần ba secret trong Settings → Secrets and variables → Actions:
+#   VERCEL_TOKEN       token tạo ở https://vercel.com/account/tokens
+#   VERCEL_ORG_ID      "orgId" trong .vercel/project.json (hoặc .vercel/repo.json) sau khi chạy `npx vercel link`
+#   VERCEL_PROJECT_ID  "projectId" trong project.json, hoặc "id" trong repo.json
+name: CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# PR mới đẩy lên thì huỷ lần chạy cũ của chính PR đó. Deploy main thì không huỷ, chạy lần lượt.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: 24
+  # Ghim phiên bản CLI để một bản mới của Vercel không làm hỏng deploy giữa chừng.
+  VERCEL_CLI: vercel@65.16.0
+
+jobs:
+  kiem-tra:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:run
+      - run: npm run build
+
+  changelog:
+    name: Có file changelog mới
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Kiểm tra PR thêm ít nhất một file trong changelog/
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'skip-changelog') }}
+        run: |
+          if [ "$SKIP" = "true" ]; then
+            echo "PR có nhãn skip-changelog, bỏ qua."
+            exit 0
+          fi
+          added=$(git diff --name-only --diff-filter=A "origin/$BASE_REF...HEAD" -- 'changelog/*.md' | grep -v '^changelog/_' || true)
+          if [ -z "$added" ]; then
+            echo "::error title=Thiếu changelog::PR này chưa thêm file nào vào changelog/. Chép changelog/_mau.md thành changelog/YYYY-MM-DD-<ten-ngan>.md rồi điền nội dung. Thay đổi không cần ghi (sửa lỗi chính tả, đổi cấu hình nhỏ) thì gắn nhãn skip-changelog."
+            exit 1
+          fi
+          echo "File changelog mới:"
+          echo "$added"
+
+  deploy:
+    name: Deploy production lên Vercel
+    needs: kiem-tra
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - name: Kiểm tra đã đặt đủ secret
+        run: |
+          missing=""
+          [ -n "$VERCEL_TOKEN" ] || missing="$missing VERCEL_TOKEN"
+          [ -n "$VERCEL_ORG_ID" ] || missing="$missing VERCEL_ORG_ID"
+          [ -n "$VERCEL_PROJECT_ID" ] || missing="$missing VERCEL_PROJECT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error title=Thiếu secret::Chưa đặt:$missing. Xem hướng dẫn ở đầu file .github/workflows/ci.yml hoặc mục Deploy trong README."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Lấy cấu hình và biến môi trường production từ Vercel
+        run: npx --yes "$VERCEL_CLI" pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Build trên máy CI
+        run: npx --yes "$VERCEL_CLI" build --prod --token="$VERCEL_TOKEN"
+      - name: Đưa bản đã build lên production
+        id: deploy
+        run: |
+          url=$(npx --yes "$VERCEL_CLI" deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Đã deploy: $url" >> "$GITHUB_STEP_SUMMARY"

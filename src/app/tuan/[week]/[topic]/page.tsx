@@ -2,8 +2,9 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { DoneButton } from '@/components/ProgressControls';
+import { Quiz } from '@/components/Quiz';
 import { VideoPlayer } from '@/components/VideoPlayer';
-import { getTopic, getWeek, readTopicBody, weeks } from '@/lib/content';
+import { getQuiz, getTopic, getWeek, readTopicBody, weeks } from '@/lib/content';
 
 export const dynamicParams = false;
 
@@ -27,6 +28,7 @@ export default async function TopicPage({ params }: PageProps<'/tuan/[week]/[top
   const i = week.topics.indexOf(topic);
   const next = week.topics[i + 1];
   const body = readTopicBody(week.number, topic.slug);
+  const quiz = getQuiz(week.number, topic.slug);
 
   return (
     <article className="view">
@@ -37,6 +39,16 @@ export default async function TopicPage({ params }: PageProps<'/tuan/[week]/[top
       <p className="lead" dangerouslySetInnerHTML={{ __html: topic.lead }} />
       <VideoPlayer videos={topic.videos} note={topic.videoNote} />
       <div className="body" dangerouslySetInnerHTML={{ __html: body }} />
+      {quiz.length > 0 && (
+        <section className="quiz-wrap" aria-labelledby="trac-nghiem">
+          <h2 id="trac-nghiem">Trắc nghiệm ôn tập</h2>
+          <p>
+            {quiz.length} câu, mỗi câu một đáp án đúng. Chọn xong là thấy giải thích ngay. Làm lại sau vài ngày để
+            xem mình còn nhớ không.
+          </p>
+          <Quiz questions={quiz} saveKey={`${week.number}/${topic.slug}`} />
+        </section>
+      )}
       <div className="finish">
         <DoneButton week={week.number} slug={topic.slug} />
         {next ? (

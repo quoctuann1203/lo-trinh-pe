@@ -1,0 +1,210 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><code>parseArgs</code> trong <code>node:util</code> biến mảng chuỗi <code>process.argv</code> thành một object có tên: bạn khai báo các cờ như <code>--limit</code> (có giá trị) hay <code>--dry-run</code> (bật/tắt), nó tách giúp, điền mặc định, và ném lỗi khi người dùng gõ cờ không có trong danh sách.</p>
+<p>Hình dung tờ đơn có sẵn các ô "Họ tên", "Ngày sinh". Người điền không thể viết bừa một ô "Sở thích" không có trên đơn, và người nhận đơn không phải đoán chữ nào thuộc ô nào. <code>parseArgs</code> là tờ đơn đó cho dòng lệnh.</p>
+</div>
+
+<h2>Vì sao cần parseArgs</h2>
+<p>Bản <code>doi-ten</code> hôm Thứ Ba đọc tham số bằng tay:</p>
+<pre><code>const dir = process.argv[2];
+const dryRun = process.argv.includes('--dry-run');</code></pre>
+<p>Nó vỡ ngay khi người dùng gõ khác đi một chút:</p>
+<ul>
+<li><code>doi-ten --dry-run ./anh</code>: <code>argv[2]</code> giờ là <code>'--dry-run'</code>, và chương trình đi tìm thư mục tên "--dry-run".</li>
+<li><code>doi-ten ./anh --dryrun</code>: gõ thiếu gạch nối, chương trình lặng lẽ chạy thật và đổi tên hết file. Đây là lỗi nguy hiểm nhất: cờ sai bị bỏ qua thay vì báo lỗi.</li>
+<li>Thêm <code>--prefix anh</code> và <code>-p anh</code> và <code>--prefix=anh</code>: ba cách viết, ba nhánh <code>if</code>.</li>
+</ul>
+<p>Thư viện như <code>commander</code> hay <code>yargs</code> giải quyết việc này, và bạn sẽ gặp chúng ở nhiều dự án. Nhưng từ Node 18.11, <code>parseArgs</code> có sẵn và đủ cho phần lớn CLI nhỏ, không cần cài thêm gì.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Cờ (option, flag)</dt><dd>Tham số có tên, bắt đầu bằng <code>--</code> (dạng dài, <code>--limit</code>) hoặc <code>-</code> (dạng ngắn một chữ, <code>-n</code>).</dd>
+<dt>Cờ boolean</dt><dd>Cờ bật/tắt, không có giá trị: có mặt là <code>true</code>. Ví dụ <code>--dry-run</code>, <code>--json</code>, <code>-h</code>.</dd>
+<dt>Cờ string</dt><dd>Cờ cần một giá trị đi sau: <code>--limit 5</code> hoặc <code>--limit=5</code>. <code>parseArgs</code> không có kiểu number: giá trị luôn là chuỗi, bạn tự đổi và kiểm tra.</dd>
+<dt>Tham số vị trí (positional)</dt><dd>Tham số không có tên, ý nghĩa dựa vào vị trí: <code>doi-ten ./anh</code>, <code>doi-soat sao-ke.csv</code>. Phải bật <code>allowPositionals: true</code>.</dd>
+<dt><code>strict</code></dt><dd>Mặc định là <code>true</code>: cờ lạ hay tham số vị trí không được phép thì ném lỗi. Đừng tắt nó.</dd>
+<dt><code>--</code></dt><dd>Dấu hiệu "hết cờ": mọi thứ sau nó là tham số vị trí, kể cả khi bắt đầu bằng gạch. Ví dụ <code>doi-ten -- -anh-la</code>.</dd>
+<dt><code>--help</code></dt><dd>Cờ mà mọi CLI nên có: in cách dùng ra stdout và thoát với mã 0.</dd>
+</dl>
+
+<h2>parseArgs hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Bạn khai báo</strong> các cờ: tên, kiểu (<code>string</code> hoặc <code>boolean</code>), chữ viết tắt, giá trị mặc định, có được lặp lại không (<code>multiple</code>).</li>
+<li><strong>Nó duyệt mảng tham số</strong> từ trái sang phải. Gặp <code>--ten</code> hoặc <code>-t</code> thì tra trong khai báo, cờ string thì lấy luôn phần tử sau làm giá trị.</li>
+<li><strong>Cái không bắt đầu bằng gạch</strong> thành tham số vị trí, nếu bạn cho phép.</li>
+<li><strong>Gặp gì không khớp</strong> thì ném lỗi có <code>code</code>, ví dụ <code>ERR_PARSE_ARGS_UNKNOWN_OPTION</code>.</li>
+<li><strong>Trả về</strong> <code>{ values, positionals }</code>, đã điền giá trị mặc định. Với TypeScript, kiểu của <code>values</code> được suy ra từ khai báo.</li>
+</ol>
+
+<h2>Làm thử: parseArgs trả về gì</h2>
+<p><strong>Bước 1.</strong> Chạy đoạn này và đoán từng dòng trước khi xem:</p>
+<pre><code>// scripts/thu-parse.ts
+import { parseArgs } from 'node:util';
+
+const options = {
+  limit: { type: 'string', short: 'n', default: '10' },
+  'dry-run': { type: 'boolean' },
+} as const;
+
+for (const args of [
+  ['a.csv', '--dry-run'],
+  ['-n', '3', 'b.csv'],
+  ['--limit=x'],
+  ['--lim', '5'],
+  ['--limit'],
+  ['--dry-run=false'],
+]) {
+  try {
+    console.log(args.join(' '), '=&gt;', parseArgs({ args, options, allowPositionals: true }));
+  } catch (err) {
+    console.log(args.join(' '), '=&gt; LỖI', (err as NodeJS.ErrnoException).code);
+  }
+}</code></pre>
+<p><strong>Bước 2.</strong> So với kết quả khi chạy thật (Node 22 trở lên cho cùng kết quả):</p>
+<div class="tbl"><table>
+<thead><tr><th>Gõ</th><th>Kết quả</th></tr></thead>
+<tbody>
+<tr><td><code>a.csv --dry-run</code></td><td><code>values: { 'dry-run': true, limit: '10' }</code>, <code>positionals: ['a.csv']</code></td></tr>
+<tr><td><code>-n 3 b.csv</code></td><td><code>values: { limit: '3' }</code>, <code>positionals: ['b.csv']</code></td></tr>
+<tr><td><code>--limit=x</code></td><td><code>values: { limit: 'x' }</code>: parseArgs không biết x không phải số</td></tr>
+<tr><td><code>--lim 5</code></td><td>Lỗi <code>ERR_PARSE_ARGS_UNKNOWN_OPTION</code>: không có cờ viết tắt kiểu này</td></tr>
+<tr><td><code>--limit</code></td><td>Lỗi <code>ERR_PARSE_ARGS_INVALID_OPTION_VALUE</code>: thiếu giá trị</td></tr>
+<tr><td><code>--dry-run=false</code></td><td>Lỗi: cờ boolean không nhận giá trị. Muốn tắt thì đừng gõ nó</td></tr>
+</tbody>
+</table></div>
+<p>Hai dòng đáng nhớ: <code>--limit=x</code> lọt qua, nên bạn phải tự kiểm số. Và <code>--lim</code> bị chặn, nên người gõ nhầm biết ngay thay vì chương trình chạy với giá trị mặc định.</p>
+
+<h2>Viết lại doi-ten</h2>
+<pre><code>// src/doi-ten.ts
+import { readdir, rename } from 'node:fs/promises';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+
+const HELP = `Cách dùng: doi-ten &lt;thư mục&gt; [tuỳ chọn]
+
+Đổi tên mọi ảnh .jpg, .jpeg, .png trong thư mục thành &lt;tiền tố&gt;-001.jpg, -002.jpg...
+
+Tuỳ chọn:
+  -p, --prefix &lt;chữ&gt;  tiền tố tên mới (mặc định: anh)
+      --dry-run      chỉ in kế hoạch, không đổi file nào
+  -h, --help         in hướng dẫn này`;
+
+class UsageError extends Error {}
+
+function readOptions(argv: string[]) {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: {
+        prefix: { type: 'string', short: 'p', default: 'anh' },
+        'dry-run': { type: 'boolean', default: false },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+    });
+  } catch (err) {
+    throw new UsageError((err as Error).message);    // lỗi của parseArgs là lỗi gõ sai
+  }
+  const { values, positionals } = parsed;
+  if (values.help) return null;
+  if (positionals.length !== 1) throw new UsageError('Cần đúng một thư mục');
+  if (!/^[a-z0-9-]+$/i.test(values.prefix)) throw new UsageError('--prefix chỉ gồm chữ không dấu, số và gạch nối');
+  return { dir: positionals[0], prefix: values.prefix, dryRun: values['dry-run'] };
+}
+
+async function main(argv: string[]): Promise&lt;number&gt; {
+  const o = readOptions(argv);
+  if (!o) {
+    console.log(HELP);                // --help: ra stdout, mã 0
+    return 0;
+  }
+  const files = (await readdir(o.dir, { withFileTypes: true }))
+    .filter((e) =&gt; e.isFile() &amp;&amp; /\.(jpe?g|png)$/i.test(e.name))
+    .map((e) =&gt; e.name)
+    .sort();
+  for (const [i, name] of files.entries()) {
+    const next = `${o.prefix}-${String(i + 1).padStart(3, '0')}${path.extname(name).toLowerCase()}`;
+    if (next === name) continue;
+    console.log(`${name}\t${next}`);
+    if (!o.dryRun) await rename(path.join(o.dir, name), path.join(o.dir, next));
+  }
+  if (o.dryRun) console.error(`(dry-run) ${files.length} file, chưa đổi gì`);
+  return 0;
+}
+
+try {
+  process.exitCode = await main(process.argv.slice(2));
+} catch (err) {
+  console.error(`doi-ten: ${(err as Error).message}`);
+  if (err instanceof UsageError) {
+    console.error('Chạy doi-ten --help để xem cách dùng.');
+    process.exitCode = 2;
+  } else {
+    process.exitCode = 1;
+  }
+}</code></pre>
+<pre><code>$ npx tsx src/doi-ten.ts --dryrun /tmp/anh
+doi-ten: Unknown option '--dryrun'. To specify a positional argument starting with a '-', place it at the end of the command after '--', as in '-- "--dryrun"
+Chạy doi-ten --help để xem cách dùng.
+$ echo $?
+2
+$ npx tsx src/doi-ten.ts /tmp/khong-co
+doi-ten: ENOENT: no such file or directory, scandir '/tmp/khong-co'
+$ echo $?
+1</code></pre>
+<p>Ba quyết định đáng nói khi phỏng vấn:</p>
+<ul>
+<li><strong>Lỗi gõ sai và lỗi lúc chạy là hai lớp khác nhau</strong>, nên có hai mã thoát khác nhau. <code>UsageError</code> là một class rỗng chỉ để <code>instanceof</code> phân biệt.</li>
+<li><strong>Kiểm giá trị sau khi parse</strong>: số lượng tham số vị trí, định dạng tiền tố. parseArgs chỉ tách, không kiểm nghĩa. Với cờ phức tạp hơn, bạn có thể đưa <code>values</code> qua một schema Zod như tuần 1.</li>
+<li><strong>In kết quả ngăn bằng tab</strong>: dễ đọc bằng mắt, và <code>cut -f2</code> lấy được cột tên mới.</li>
+</ul>
+
+<h2>Biến script thành lệnh</h2>
+<p>Gõ <code>npx tsx src/doi-ten.ts</code> mãi thì dài. Thêm vào <code>package.json</code>:</p>
+<pre><code>{
+  "scripts": {
+    "doi-ten": "tsx src/doi-ten.ts",
+    "gh-top": "tsx src/gh-top.ts"
+  }
+}</code></pre>
+<pre><code>$ npm run doi-ten -- /tmp/anh --dry-run</code></pre>
+<p>Dấu <code>--</code> sau tên script bảo npm: "mọi thứ sau đây là của chương trình, không phải của npm". Thiếu nó thì <code>--dry-run</code> bị npm hiểu là cờ của chính npm.</p>
+<p>Còn cách gõ thẳng <code>doi-ten</code> như một lệnh hệ thống: thêm dòng <code>#!/usr/bin/env node</code> ở đầu file, khai báo trường <code>"bin"</code> trong <code>package.json</code>, rồi <code>npm link</code>. Video Twilio đi qua đúng các bước đó. Tuần 18 bạn học kỹ về npm và đóng gói, tuần này dùng <code>npm run</code> là đủ.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Lệnh đối soát Thứ Bảy có giao diện:</p>
+<pre><code>doi-soat &lt;file.csv&gt; --teacher &lt;id&gt; [--batch 500] [--json] [--apply]</code></pre>
+<p>Khai báo bằng parseArgs giống hệt <code>doi-ten</code>: một tham số vị trí là file, <code>--teacher</code> bắt buộc và phải là số nguyên dương, <code>--batch</code> có mặc định. <code>--apply</code> là cờ boolean mặc định tắt. Thiết kế an toàn là: chạy không cờ chỉ xem, phải gõ rõ <code>--apply</code> mới ghi vào database.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Khai báo type: 'number' cho --limit là parseArgs đổi sang số."</span><span class="fix">parseArgs chỉ có 'string' và 'boolean'. Giá trị luôn là chuỗi, bạn tự Number() rồi kiểm Number.isInteger.</span></p>
+  <p><span class="wrong">"Cờ lạ thì bỏ qua cho thân thiện."</span><span class="fix">Bỏ qua --dryrun gõ nhầm nghĩa là chạy thật. Báo lỗi với mã 2 mới là thân thiện. Giữ strict: true.</span></p>
+  <p><span class="wrong">"--help là một lỗi nên in ra stderr với mã 1."</span><span class="fix">Người dùng xin hướng dẫn và nhận được hướng dẫn: đó là thành công. In ra stdout, mã 0, để họ | less được.</span></p>
+  <p><span class="wrong">"npm run gh-top --json là truyền --json cho gh-top."</span><span class="fix">Không có -- thì npm giữ --json cho chính nó. Viết npm run gh-top -- --json.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Khai báo <code>limit: { type: 'string', default: '10' }</code>. Người dùng gõ <code>--limit abc</code>. parseArgs có báo lỗi không?</summary><div><p>Không. <code>'abc'</code> là một chuỗi hợp lệ. Bạn phải tự kiểm: <code>Number.isInteger(Number(values.limit))</code>.</p></div></details>
+<details><summary>Vì sao lỗi gõ sai nên trả mã 2 còn lỗi mất mạng trả mã 1?</summary><div><p>Để script gọi CLI biết nên làm gì: mã 2 là lỗi của người gọi, thử lại y nguyên vẫn hỏng, phải sửa lệnh. Mã 1 là lỗi lúc chạy, thử lại sau có thể được.</p></div></details>
+<details><summary>Người dùng muốn đổi tên file trong thư mục tên <code>-cu</code>. Gõ thế nào để parseArgs không hiểu nhầm là cờ?</summary><div><p><code>doi-ten -- -cu</code>, hoặc <code>doi-ten ./-cu</code>. Mọi thứ sau <code>--</code> là tham số vị trí.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Bạn đọc tham số dòng lệnh trong Node thế nào?</summary><div><p>Với CLI nhỏ tôi dùng <code>parseArgs</code> có sẵn trong <code>node:util</code>: khai báo từng cờ với kiểu, chữ viết tắt và mặc định, để chế độ strict báo lỗi khi gặp cờ lạ. parseArgs chỉ tách chuỗi, nên sau đó tôi kiểm nghĩa của giá trị, như số nguyên hay ngày hợp lệ, và ném một lỗi riêng cho lỗi gõ sai để trả mã thoát 2 kèm hướng dẫn. Với CLI có nhiều lệnh con và cần tự sinh trang help, tôi sẽ cân nhắc <code>commander</code>.</p></div></details>
+  <details><summary>Theo bạn, một CLI tốt cần có những gì?</summary><div><p><code>--help</code> rõ ràng có ví dụ. Báo lỗi ngắn, nói cách sửa, không in stack trace. Kết quả ra stdout ở định dạng máy đọc được, có <code>--json</code> nếu cần. Mã thoát đúng. Thao tác nguy hiểm thì mặc định chỉ xem, phải bật cờ rõ ràng như <code>--apply</code> mới thực hiện. Và bí mật đọc từ biến môi trường, không từ tham số.</p></div></details>
+  <details><summary>Vì sao CLI của bạn chạy thử trước rồi mới làm thật?</summary><div><p>Vì đổi tên file hay ghi vào database là khó hoàn tác. Chế độ mặc định in ra chính xác những gì sẽ xảy ra, người dùng kiểm rồi mới chạy lại với <code>--apply</code>. Chi phí thêm vài dòng code, đổi lại không ai phải dọn dẹp sau một lệnh gõ nhầm.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li><code>parseArgs</code> có sẵn trong <code>node:util</code>: khai báo cờ, giữ strict để cờ gõ nhầm bị báo lỗi.</li>
+<li>Giá trị luôn là chuỗi: tự đổi và kiểm. Lỗi gõ sai trả mã 2 kèm gợi ý <code>--help</code>.</li>
+<li><code>--help</code> ra stdout với mã 0. Thao tác nguy hiểm mặc định chỉ xem, cần cờ rõ ràng mới làm thật.</li>
+</ol>
+</div>

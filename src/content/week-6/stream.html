@@ -1,0 +1,155 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Stream</strong> là dữ liệu chảy qua từng khúc nhỏ (mặc định 64KB với file) thay vì đến một lần cả khối. Bạn xử lý khúc này xong mới nhận khúc sau, nên bộ nhớ gần như không đổi dù file 50MB hay 5GB. <code>pipeline</code> nối các stream lại thành một dây chuyền và lo dọn dẹp khi có lỗi.</p>
+<p>Hình dung chuyển một bể nước sang bể khác. <code>readFile</code> là múc hết nước vào một cái thùng khổng lồ rồi mới đổ sang: cần cái thùng to bằng cả bể. Stream là nối một ống nước: nước chảy dần qua, ống lúc nào cũng chỉ chứa một ít. Nếu bể nhận đầy nhanh quá thì khoá vòi lại một lúc, đó là backpressure.</p>
+</div>
+
+<h2>Vì sao cần stream</h2>
+<p>Đo thật trên một file sao kê giả 39MB, 500.000 dòng. Đếm số dòng bằng hai cách, rồi xem bộ nhớ đỉnh mà hệ điều hành ghi nhận:</p>
+<pre><code>// Cách 1: nạp cả file
+const text = await readFile('sao-ke.csv', 'utf8');
+for (const line of text.split('\n')) if (line) lines++;
+
+// Cách 2: đọc từng dòng bằng stream
+const rl = createInterface({ input: createReadStream('sao-ke.csv'), crlfDelay: Infinity });
+for await (const line of rl) lines++;</code></pre>
+<div class="tbl"><table>
+<thead><tr><th>Cách</th><th>Bộ nhớ đỉnh (thử trên macOS, Node 26)</th></tr></thead>
+<tbody>
+<tr><td>Node không làm gì</td><td>khoảng 40MB</td></tr>
+<tr><td><code>readFile</code> rồi <code>split</code></td><td>khoảng 245MB</td></tr>
+<tr><td>Stream với <code>readline</code></td><td>khoảng 60MB</td></tr>
+</tbody>
+</table></div>
+<p>File 39MB mà <code>readFile</code> tốn hơn 200MB: một bản chuỗi của cả file, cộng một mảng 500.000 chuỗi con sau <code>split</code>. File lớn gấp đôi thì bộ nhớ gấp đôi. Còn stream chỉ tốn thêm khoảng 20MB so với Node không làm gì, và con số đó gần như không đổi khi file to lên. Trên một server nhỏ 512MB RAM ở giai đoạn DevOps, cách 1 sẽ hết bộ nhớ khi file chỉ vài chục MB lớn hơn, còn cách 2 không phụ thuộc vào cỡ file.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Readable stream</dt><dd>Nguồn dữ liệu đọc dần được: <code>fs.createReadStream</code>, <code>process.stdin</code>, body của request HTTP.</dd>
+<dt>Writable stream</dt><dd>Nơi ghi dần dữ liệu vào: <code>fs.createWriteStream</code>, <code>process.stdout</code>, response HTTP.</dd>
+<dt>Transform stream</dt><dd>Vừa nhận vừa đưa ra, biến đổi dữ liệu ở giữa: nén gzip, đếm dòng, tách CSV.</dd>
+<dt>Chunk (khúc)</dt><dd>Một mẩu dữ liệu đi qua stream, thường là <code>Buffer</code>. Với file, mặc định 64KB. Ranh giới khúc không quan tâm tới dòng hay chữ.</dd>
+<dt>Backpressure</dt><dd>Cơ chế báo nguồn "chậm lại": khi bộ đệm của nơi nhận đầy, <code>write()</code> trả <code>false</code> và nguồn phải chờ sự kiện <code>drain</code>.</dd>
+<dt><code>highWaterMark</code></dt><dd>Ngưỡng bộ đệm mà vượt qua thì stream báo đầy. Không phải giới hạn cứng, chỉ là tín hiệu.</dd>
+<dt><code>pipeline</code></dt><dd>Hàm trong <code>node:stream/promises</code> nối nhiều stream, tự xử lý backpressure, và khi một mắt xích lỗi thì huỷ mọi mắt xích còn lại rồi reject.</dd>
+<dt><code>for await</code></dt><dd>Readable stream là async iterable: <code>for await (const chunk of stream)</code> đọc từng khúc, và vòng lặp chưa xong thì stream tạm dừng đọc.</dd>
+</dl>
+
+<h2>Stream hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Nguồn đọc một khúc</strong> từ đĩa (64KB) vào bộ đệm nội bộ.</li>
+<li><strong>Khúc đi tới bước tiếp theo</strong> trong dây chuyền: Transform xử lý rồi đẩy tiếp, hoặc nơi ghi nhận.</li>
+<li><strong>Nơi ghi nhận khúc</strong>. Nếu bộ đệm của nó vượt <code>highWaterMark</code>, nó báo "đầy".</li>
+<li><strong>Nguồn dừng đọc</strong> cho tới khi nơi ghi báo <code>drain</code>, tức đã xả bớt. Đây là backpressure.</li>
+<li><strong>Hết dữ liệu</strong>, nguồn phát <code>end</code>, nơi ghi đóng file, <code>pipeline</code> resolve.</li>
+</ol>
+<figure>
+<svg viewBox="0 0 640 150" role="img" aria-label="Dây chuyền: đọc file, đếm dòng, nén gzip, ghi file; tín hiệu chậm lại đi ngược chiều">
+  <rect class="svg-box" x="10" y="40" width="120" height="50" rx="6"/>
+  <text class="svg-t" x="70" y="62" text-anchor="middle" font-size="13" font-weight="700">createReadStream</text>
+  <text class="svg-s" x="70" y="80" text-anchor="middle" font-size="12">sao-ke.csv</text>
+  <rect class="svg-accent" x="170" y="40" width="120" height="50" rx="6"/>
+  <text class="svg-t" x="230" y="70" text-anchor="middle" font-size="13" font-weight="700">đếm dòng</text>
+  <rect class="svg-accent" x="330" y="40" width="120" height="50" rx="6"/>
+  <text class="svg-t" x="390" y="70" text-anchor="middle" font-size="13" font-weight="700">createGzip</text>
+  <rect class="svg-box" x="490" y="40" width="140" height="50" rx="6"/>
+  <text class="svg-t" x="560" y="62" text-anchor="middle" font-size="13" font-weight="700">createWriteStream</text>
+  <text class="svg-s" x="560" y="80" text-anchor="middle" font-size="12">sao-ke.csv.gz</text>
+  <path class="svg-line" d="M130 58 L170 58 M290 58 L330 58 M450 58 L490 58"/>
+  <text class="svg-s" x="320" y="28" text-anchor="middle" font-size="12">khúc 64KB chảy sang phải →</text>
+  <path class="svg-line" stroke-dasharray="4 4" d="M490 76 L450 76 M330 76 L290 76 M170 76 L130 76"/>
+  <text class="svg-s" x="320" y="122" text-anchor="middle" font-size="12">← "đầy rồi, chậm lại" (backpressure) đi ngược lại</text>
+</svg>
+<figcaption>pipeline nối bốn mắt xích. Dữ liệu chảy sang phải, tín hiệu chậm lại đi sang trái, và lỗi ở bất kỳ đâu dừng cả dây chuyền.</figcaption>
+</figure>
+
+<h2>Làm thử: sinh file lớn bằng write stream</h2>
+<p><strong>Bước 1.</strong> Bạn cần một file sao kê đủ lớn để thấy khác biệt. Sinh nó bằng write stream, và tôn trọng backpressure:</p>
+<pre><code>// scripts/tao-sao-ke.ts
+import { createWriteStream } from 'node:fs';
+import { once } from 'node:events';
+
+const rows = Number(process.argv[2] ?? 750_000);    // khoảng 50MB
+const out = createWriteStream('sao-ke-lon.csv');
+out.write('﻿Ngày giao dịch,Số tham chiếu,Số tiền,Nội dung\n');   // ﻿: BOM như file Excel xuất ra
+
+for (let i = 1; i &lt;= rows; i++) {
+  const line = `05/11/2026,FT${String(i).padStart(10, '0')},"1.500.000",HP ${1000 + (i % 3000)} Nguyen Van An dong hoc phi\n`;
+  if (!out.write(line)) await once(out, 'drain');   // bộ đệm đầy: chờ xả bớt rồi mới ghi tiếp
+}
+out.end();
+await once(out, 'finish');
+console.error(`Đã ghi ${rows} dòng`);</code></pre>
+<p>Thử bỏ dòng <code>await once(out, 'drain')</code> và đo lại bộ nhớ đỉnh. Vòng lặp chạy nhanh hơn đĩa ghi, nên mọi dòng chưa ghi kịp dồn vào bộ nhớ: đó là chuyện xảy ra khi bỏ qua backpressure. Khi tôi thử với 650.000 dòng, bản có chờ <code>drain</code> dùng tối đa khoảng 110MB, bản bỏ đi dùng khoảng 330MB, và con số thứ hai tăng theo số dòng.</p>
+<p><strong>Bước 2.</strong> Đo bộ nhớ đỉnh. Trên macOS dùng <code>/usr/bin/time -l</code>, trên Linux <code>/usr/bin/time -v</code>:</p>
+<pre><code>$ /usr/bin/time -l npx tsx scripts/dem-readfile.ts 2&gt;&amp;1 | grep "maximum resident"
+$ /usr/bin/time -l npx tsx scripts/dem-stream.ts 2&gt;&amp;1 | grep "maximum resident"</code></pre>
+<p>Chép hai con số của bạn vào <code>notes/week-06.md</code>. Con số tuyệt đối sẽ khác máy tôi, nhưng khoảng cách giữa hai cách thì không.</p>
+<p><strong>Bước 3.</strong> Một dây chuyền thật: đếm dòng và nén cùng lúc, đọc file đúng một lần:</p>
+<pre><code>// src/dem-dong.ts
+import { createReadStream, createWriteStream } from 'node:fs';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createGzip } from 'node:zlib';
+
+let lines = 0;
+const countLines = new Transform({
+  transform(chunk: Buffer, _enc, done) {
+    for (const byte of chunk) if (byte === 0x0a) lines++;   // 0x0a là byte của ký tự xuống dòng
+    done(null, chunk);                                     // chuyển nguyên khúc cho bước sau
+  },
+});
+
+const [input, output] = process.argv.slice(2);
+await pipeline(createReadStream(input), countLines, createGzip(), createWriteStream(output));
+console.error(`${lines} dòng, đã nén vào ${output}`);</code></pre>
+<pre><code>$ npx tsx src/dem-dong.ts sao-ke.csv sao-ke.csv.gz
+500001 dòng, đã nén vào sao-ke.csv.gz
+$ ls -lh sao-ke.csv.gz
+-rw-r--r--  1 lan  staff   2.5M  sao-ke.csv.gz</code></pre>
+<p>Đếm byte <code>0x0a</code> thay vì đổi khúc thành chữ là có chủ ý: ký tự xuống dòng là một byte duy nhất trong UTF-8, nên đếm trên byte luôn đúng, kể cả khi ranh giới khúc rơi vào giữa một chữ có dấu. Bài sau nói kỹ chuyện chữ bị cắt đôi.</p>
+
+<h2>Vì sao dùng pipeline chứ không dùng pipe</h2>
+<p>Bạn sẽ gặp code cũ viết <code>a.pipe(b).pipe(c)</code>. <code>.pipe()</code> có lo backpressure, nhưng khi một mắt xích lỗi, các mắt xích khác không được đóng, file đang mở cứ mở, và lỗi không đi tới đâu cả. <code>pipeline</code> từ <code>node:stream/promises</code> huỷ cả dây chuyền và reject với lỗi đầu tiên, nên một <code>try/catch</code> là đủ.</p>
+<p>Thử chạy với file không tồn tại:</p>
+<pre><code>$ npx tsx src/dem-dong.ts khong-co.csv x.gz; echo "mã $?"
+Error: ENOENT: no such file or directory, open 'khong-co.csv'
+mã 1
+$ ls -l x.gz
+-rw-r--r--  1 lan  staff  0  x.gz</code></pre>
+<p>Lỗi được báo đúng, nhưng để ý: <code>x.gz</code> vẫn bị tạo ra, rỗng. <code>pipeline</code> dọn stream, không dọn file. Muốn sạch thì ghi ra file tạm rồi đổi tên khi thành công, đúng như bài fs, hoặc xoá file đích trong <code>catch</code>.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Lệnh <code>doi-soat</code> đọc sao kê bằng stream và xử lý từng dòng trong <code>for await</code>. Khi một lô 500 dòng đang chờ database trả lời, vòng lặp chưa chạy tiếp, nên stream tự dừng đọc file. Bạn có backpressure mà không phải viết dòng nào cho nó. Bộ nhớ chỉ chứa một lô tại một thời điểm, dù sao kê có 5.000 hay 500.000 dòng.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Stream nhanh hơn readFile."</span><span class="fix">Lợi chính là bộ nhớ không tăng theo cỡ file, và bắt đầu xử lý được ngay khúc đầu tiên. Tổng thời gian với file nhỏ thì gần như bằng nhau.</span></p>
+  <p><span class="wrong">"Mỗi chunk là một dòng."</span><span class="fix">Chunk là 64KB byte thô, có thể cắt ngang giữa dòng, thậm chí giữa một chữ có dấu. Muốn từng dòng thì dùng readline hoặc parser CSV.</span></p>
+  <p><span class="wrong">"write() trả false là ghi thất bại."</span><span class="fix">Dữ liệu vẫn được nhận vào bộ đệm. false nghĩa là 'đầy rồi, chờ drain trước khi ghi tiếp'. Bỏ qua nó thì bộ nhớ phình ra.</span></p>
+  <p><span class="wrong">"pipeline lỗi thì file đích tự bị xoá."</span><span class="fix">pipeline đóng các stream, nhưng file đã tạo vẫn nằm đó, rỗng hoặc dở dang. Tự dọn, hoặc ghi file tạm rồi rename.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Đọc file 2GB bằng <code>readFile</code> trên server 1GB RAM thì sao? Stream giúp gì?</summary><div><p>Tiến trình cần ít nhất 2GB để giữ cả file, nên sẽ hết bộ nhớ và bị giết. Stream chỉ giữ vài khúc 64KB tại một thời điểm, nên bộ nhớ gần như không đổi.</p></div></details>
+<details><summary>Trong vòng lặp ghi, <code>out.write(line)</code> trả <code>false</code>. Bạn làm gì?</summary><div><p>Chờ sự kiện <code>drain</code> (<code>await once(out, 'drain')</code>) rồi mới ghi tiếp. Đó là backpressure.</p></div></details>
+<details><summary>Vì sao <code>pipeline</code> tốt hơn <code>a.pipe(b).pipe(c)</code>?</summary><div><p>Khi một mắt xích lỗi, <code>pipeline</code> huỷ mọi mắt xích và reject với lỗi đó. <code>.pipe()</code> không lan truyền lỗi và có thể để file mở, rò bộ nhớ.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Stream trong Node là gì? Khi nào bạn dùng nó?</summary><div><p>Là cách xử lý dữ liệu theo từng khúc thay vì nạp hết vào bộ nhớ. Có bốn loại: readable, writable, duplex và transform. Tôi dùng stream khi dữ liệu có thể lớn hoặc không biết trước cỡ: đọc file lớn, nhận upload, trả file tải về, nén dữ liệu. Ví dụ tôi viết lệnh đối soát sao kê đọc file CSV vài chục MB theo từng dòng, bộ nhớ đỉnh gần như không đổi khi file to gấp đôi.</p></div></details>
+  <details><summary>Backpressure là gì?</summary><div><p>Là khi nơi nhận dữ liệu xử lý chậm hơn nơi gửi. Nếu cứ đẩy, dữ liệu dồn vào bộ nhớ. Trong Node, <code>write()</code> trả <code>false</code> khi bộ đệm vượt <code>highWaterMark</code>, và nguồn phải dừng cho tới sự kiện <code>drain</code>. <code>pipeline</code> và <code>for await</code> tự xử lý chuyện này, nên tôi dùng chúng thay vì tự gọi <code>write</code> trong vòng lặp, trừ khi tôi tự viết một nguồn dữ liệu.</p></div></details>
+  <details><summary>Xử lý lỗi trong một dây chuyền stream thế nào?</summary><div><p>Dùng <code>pipeline</code> từ <code>node:stream/promises</code> và bọc trong <code>try/catch</code>. Khi một stream lỗi, nó huỷ hết các stream còn lại và reject với lỗi đầu tiên, nên không rò file mở hay bộ nhớ. Tôi còn lưu ý dọn kết quả dở dang, như file đích đã được tạo, vì <code>pipeline</code> không tự xoá nó.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Stream xử lý từng khúc, bộ nhớ không tăng theo cỡ file. <code>readFile</code> thì tăng.</li>
+<li>Backpressure: <code>write()</code> trả <code>false</code> thì chờ <code>drain</code>. <code>pipeline</code> và <code>for await</code> tự lo việc này.</li>
+<li>Nối stream bằng <code>pipeline</code> để lỗi ở đâu cũng dừng cả dây chuyền. File đích dở dang thì phải tự dọn.</li>
+</ol>
+</div>
