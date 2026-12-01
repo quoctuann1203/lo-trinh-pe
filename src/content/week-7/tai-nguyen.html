@@ -1,0 +1,109 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>REST chia API thành các <strong>tài nguyên</strong>, mỗi tài nguyên có một URL là <strong>danh từ số nhiều</strong>, như <code>/api/invoices</code> hay <code>/api/invoices/42</code>. Việc bạn muốn làm (xem, tạo, sửa, xoá) nằm ở <strong>method</strong>, không nằm trong URL.</p>
+<p>Hình dung một thư viện. Mỗi kệ sách có một biển tên: "Truyện", "Khoa học". Bạn không treo biển "Chỗ mượn truyện" hay "Chỗ trả truyện". Mượn hay trả là việc bạn làm ở quầy, còn kệ vẫn chỉ là "Truyện".</p>
+</div>
+
+<h2>Vì sao không đặt URL theo việc cần làm</h2>
+<p>Khi chưa có quy ước, mỗi lần cần một việc mới người ta thêm một URL mới, đặt theo việc đó:</p>
+<pre><code>POST /api/getInvoices
+POST /api/createPayment
+POST /api/deletePayment?id=9
+GET  /api/invoice-list-by-month?m=2026-12
+POST /api/updateStudentPhone</code></pre>
+<p>Chạy được, nhưng có ba cái giá:</p>
+<ul>
+<li><strong>Không đoán được.</strong> Có <code>createPayment</code> thì có <code>listPayments</code> không? Hay là <code>getPayments</code>? Người mới phải đọc hết danh sách mới biết.</li>
+<li><strong>Mỗi việc nhỏ một URL.</strong> Đổi số điện thoại một URL, đổi tên một URL nữa. Danh sách dài mãi.</li>
+<li><strong>Mất các tín hiệu tự động.</strong> Trình duyệt, cache và proxy biết <code>GET</code> thì an toàn để lưu cache và gửi lại. Khi mọi thứ đều là <code>POST</code>, chúng không biết gì cả.</li>
+</ul>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Tài nguyên (resource)</dt><dd>Một thứ có tên mà client muốn đọc hoặc thay đổi: một hoá đơn, một học sinh, danh sách các khoản đóng. Không nhất thiết trùng một bảng trong database.</dd>
+<dt>Collection</dt><dd>Tập các tài nguyên cùng loại, như <code>/api/invoices</code>. <code>GET</code> lên nó để lấy danh sách, <code>POST</code> lên nó để thêm một phần tử.</dd>
+<dt>Tài nguyên đơn (item)</dt><dd>Một phần tử trong collection, có id trên URL: <code>/api/invoices/42</code>.</dd>
+<dt>Tài nguyên con</dt><dd>Tài nguyên chỉ có nghĩa bên trong tài nguyên khác: <code>/api/invoices/42/payments</code> là các khoản đóng của hoá đơn 42.</dd>
+<dt>Endpoint</dt><dd>Một cặp method và URL, như <code>GET /api/invoices</code>. Một URL có thể có vài endpoint.</dd>
+<dt>REST</dt><dd>Một cách thiết kế API trên HTTP, lấy tài nguyên làm trung tâm và dùng đúng nghĩa của method, status code và header. Không phải một chuẩn có ai kiểm, nên trong thực tế người ta nói "theo REST" ở nhiều mức khác nhau.</dd>
+</dl>
+
+<h2>Năm quy tắc đặt URL</h2>
+<ol class="steps">
+<li><strong>Danh từ số nhiều</strong> cho collection: <code>/invoices</code>, <code>/students</code>. Không dùng số ít ở chỗ này chỗ khác.</li>
+<li><strong>Id trên đường dẫn</strong> cho một phần tử: <code>/invoices/42</code>, không phải <code>/invoices?id=42</code>.</li>
+<li><strong>Không có động từ.</strong> <code>GET /invoices</code> chứ không <code>/getInvoices</code>. <code>DELETE /payments/9</code> chứ không <code>/deletePayment</code>.</li>
+<li><strong>Lồng tối đa một cấp</strong>, khi tài nguyên con không sống được một mình: <code>/invoices/42/payments</code>. Đã có id của khoản đóng thì gọi thẳng <code>/payments/9</code>, không cần <code>/teachers/1/classes/3/invoices/42/payments/9</code>.</li>
+<li><strong>Query string để lọc</strong>, không để chọn tài nguyên: <code>/invoices?month=2026-12-01&amp;status=unpaid</code>. Bạn vẫn đang xem collection hoá đơn, chỉ là một phần của nó.</li>
+</ol>
+<p>Thêm hai quy ước nhỏ mà team nào cũng nên chốt từ đầu: chữ thường nối bằng gạch ngang (<code>/bank-statements</code>), và tên trường JSON một kiểu duy nhất. hocphi dùng <code>camelCase</code> trong JSON, <code>snake_case</code> trong database, và hàm <code>toInvoice</code> ở tầng store đổi giữa hai bên.</p>
+
+<h2>Làm thử: vẽ lại bảng endpoint của hocphi</h2>
+<p>Đây là những gì hocphi đang có sau tuần 5, cộng các việc giáo viên cần mà chưa có route:</p>
+<div class="tbl"><table>
+<thead><tr><th>Method</th><th>URL</th><th>Việc làm</th><th>Thành công</th></tr></thead>
+<tbody>
+<tr><td><code>GET</code></td><td><code>/api/health</code></td><td>Kiểm tra app và database</td><td>200</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/invoices</code></td><td>Hoá đơn của giáo viên, lọc theo tháng</td><td>200</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/invoices/{id}</code></td><td>Một hoá đơn, kèm các khoản đã đóng</td><td>200</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/invoices/{id}/payments</code></td><td>Các khoản đóng của một hoá đơn</td><td>200</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/invoices/{id}/payments</code></td><td>Ghi một khoản đóng</td><td>201</td></tr>
+<tr><td><code>DELETE</code></td><td><code>/api/payments/{id}</code></td><td>Xoá khoản ghi nhầm</td><td>204</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/students/{id}</code></td><td>Một học sinh, kèm phụ huynh</td><td>200</td></tr>
+<tr><td><code>PATCH</code></td><td><code>/api/parents/{id}</code></td><td>Điền tên hoặc sửa số điện thoại phụ huynh</td><td>200</td></tr>
+</tbody>
+</table></div>
+<p>Để ý ba chỗ:</p>
+<ul>
+<li><strong>Tạo khoản đóng</strong> nằm dưới hoá đơn, vì một khoản đóng không có nghĩa nếu không thuộc hoá đơn nào. Nhưng <strong>xoá</strong> thì đi thẳng <code>/api/payments/{id}</code>: id đã đủ để tìm nó.</li>
+<li><strong>Điền tên phụ huynh</strong> không cần URL riêng như <code>/setParentName</code>. Đó là <code>PATCH</code> lên phụ huynh với body <code>{ "name": "..." }</code>. Từ tuần 4, phụ huynh là bảng riêng, nên cũng là tài nguyên riêng: hai anh em chung một phụ huynh, sửa một chỗ là đúng cho cả hai.</li>
+<li><strong>Không có <code>teacherId</code> trên URL.</strong> Giáo viên là người đang đăng nhập, đọc từ phiên làm việc. Để nó trên URL là mời người khác đổi số để xem dữ liệu không phải của mình.</li>
+</ul>
+<p>Trong Next.js, mỗi URL là một thư mục có file <code>route.ts</code>, và mỗi method là một hàm export:</p>
+<pre><code>src/app/api/
+  health/route.ts                  // GET
+  invoices/route.ts                // GET
+  invoices/[id]/route.ts           // GET
+  invoices/[id]/payments/route.ts  // GET, POST
+  payments/[id]/route.ts           // DELETE
+  students/[id]/route.ts           // GET
+  parents/[id]/route.ts            // PATCH</code></pre>
+
+<h2>Khi việc cần làm không phải là sửa dữ liệu</h2>
+<p>Có những việc không khớp với xem, tạo, sửa, xoá: gửi tin nhắc nợ cho phụ huynh, chạy đối soát sao kê. Hai cách hay gặp:</p>
+<ul>
+<li><strong>Biến việc đó thành một tài nguyên.</strong> Gửi nhắc nợ là tạo ra một lời nhắc: <code>POST /api/invoices/42/reminders</code>. Bạn được thêm một thứ có thể liệt kê lại: đã nhắc bao nhiêu lần, lúc nào.</li>
+<li><strong>Chấp nhận một URL hành động</strong> khi cách trên quá gượng, và ghi rõ trong tài liệu. Google gọi kiểu này là custom method: <code>POST /api/statements:reconcile</code>. Hiếm khi cần.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Mỗi bảng trong database là một tài nguyên."</span><span class="fix">Tài nguyên là thứ client cần, không phải cách bạn lưu. Bảng enrollments có thể không bao giờ lộ ra API, còn "hoá đơn kèm số đã đóng" là một tài nguyên ghép từ ba bảng.</span></p>
+  <p><span class="wrong">"Lồng càng sâu càng rõ quan hệ."</span><span class="fix">URL sâu bắt client phải biết mọi id ở trên, và mỗi tầng là một chỗ phải kiểm quyền. Lồng một cấp khi tài nguyên con không sống một mình, còn lại gọi thẳng bằng id.</span></p>
+  <p><span class="wrong">"Đưa teacherId lên URL cho rõ là dữ liệu của ai."</span><span class="fix">Ai đang gọi phải lấy từ phiên đăng nhập. Id trên URL là thứ người dùng sửa được, nên nó chỉ dùng để chọn tài nguyên, rồi vẫn phải kiểm quyền.</span></p>
+  <p><span class="wrong">"Dùng số ít cho đẹp: /invoice/42."</span><span class="fix">Đẹp hay không không quan trọng bằng nhất quán. Số nhiều là quy ước phổ biến nhất, vì <code>/invoices</code> và <code>/invoices/42</code> đọc liền mạch như "trong các hoá đơn, cái số 42".</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Sửa lại cho đúng: <code>POST /api/payments/delete?id=9</code>.</summary><div><p><code>DELETE /api/payments/9</code>. Hành động nằm ở method, id nằm trên đường dẫn.</p></div></details>
+<details><summary>Giáo viên muốn xem các khoản đóng trong tuần này, của mọi hoá đơn. URL nào?</summary><div><p><code>GET /api/payments?from=2026-11-30&amp;to=2026-12-06</code>. Đây là collection khoản đóng ở cấp cao nhất, có lọc. Không cần đi qua hoá đơn vì bạn không chọn một hoá đơn cụ thể.</p></div></details>
+<details><summary>Vì sao tạo khoản đóng là <code>POST /api/invoices/{id}/payments</code> mà xoá lại là <code>DELETE /api/payments/{id}</code>?</summary><div><p>Lúc tạo, khoản đóng chưa có id, và nó phải thuộc một hoá đơn, nên URL nói rõ hoá đơn nào. Lúc xoá, nó đã có id riêng, đủ để tìm. Bắt client gửi thêm id hoá đơn chỉ tạo thêm một chỗ có thể sai.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Một API được gọi là RESTful thì có những đặc điểm gì?</summary><div><p>Lấy tài nguyên làm trung tâm: mỗi tài nguyên có một URL là danh từ, và hành động được biểu diễn bằng method HTTP thay vì nằm trong URL. Dùng đúng nghĩa của method, như <code>GET</code> không thay đổi dữ liệu và <code>PUT</code> idempotent. Dùng đúng status code và header, như <code>201</code> kèm <code>Location</code>. Và stateless: mỗi request tự mang đủ thông tin, server không nhớ request trước. Trong thực tế tôi coi REST là một bộ quy ước để API đoán được, chứ không cố đạt mọi ràng buộc trong luận văn gốc.</p></div></details>
+  <details><summary>Bạn đặt URL thế nào cho một việc không phải xem, tạo, sửa, xoá, như gửi nhắc nợ?</summary><div><p>Trước hết tôi thử coi việc đó là tạo ra một tài nguyên: gửi nhắc nợ là <code>POST /invoices/42/reminders</code>. Cách này cho thêm một thứ có thể liệt kê và kiểm tra lại. Nếu cách đó quá gượng ép, tôi dùng một URL hành động rõ ràng như <code>POST /statements:reconcile</code>, ghi vào tài liệu, và giữ nó là ngoại lệ hiếm.</p></div></details>
+  <details><summary>Khi nào nên lồng URL, khi nào không?</summary><div><p>Lồng một cấp khi tài nguyên con không có nghĩa nếu đứng riêng và client luôn biết cha của nó, như các khoản đóng của một hoá đơn. Không lồng sâu hơn, vì client phải biết mọi id ở trên và server phải kiểm từng tầng. Khi đã có id riêng thì tôi cho gọi thẳng, như <code>/payments/9</code>.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>URL là danh từ số nhiều, id nằm trên đường dẫn, hành động nằm ở method.</li>
+<li>Lồng tối đa một cấp. Query string để lọc, không để chọn tài nguyên.</li>
+<li>Ai đang gọi lấy từ phiên đăng nhập, không bao giờ từ URL.</li>
+</ol>
+</div>

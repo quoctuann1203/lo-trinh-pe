@@ -1,0 +1,200 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>OpenAPI</strong> là một file JSON hoặc YAML mô tả API theo định dạng máy đọc được: có những URL nào, mỗi method nhận tham số gì, trả về gì với status nào. Từ file đó, công cụ vẽ được trang tài liệu, sinh được client, kiểm được request. Bạn dựng file này từ chính schema zod của các route bằng <code>z.toJSONSchema</code>, nên tài liệu không thể lệch khỏi code.</p>
+<p>Hình dung bản vẽ điện của một căn nhà. Thợ mới đến không cần gõ từng bức tường để tìm dây. Bản vẽ chỉ có ích nếu nó khớp với tường thật, nên tốt nhất là in bản vẽ ra từ chính bản thiết kế đã dùng để xây.</p>
+</div>
+
+<h2>Vì sao không viết tài liệu bằng tay</h2>
+<p>Thứ Ba bạn viết <code>docs/api.md</code> bằng tay. Nó tốt cho lúc thiết kế, nhưng nó lệch ngay khi code đổi. Tuần sau thêm <code>?sort=</code>, ai đó quên sửa file, và người đọc tin vào thứ đã sai. Một file OpenAPI sinh từ code thì:</p>
+<ul>
+<li><strong>Không lệch được</strong>, vì nó lấy cùng schema mà route dùng để validate.</li>
+<li><strong>Máy đọc được.</strong> Swagger UI hay Scalar vẽ trang tài liệu bấm thử được. Công cụ như openapi-typescript sinh kiểu TypeScript cho client từ đó.</li>
+<li><strong>Là một hợp đồng.</strong> Bạn so file của hai phiên bản là thấy ngay thay đổi nào phá client, chủ đề hôm Chủ nhật.</li>
+</ul>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>OpenAPI</dt><dd>Chuẩn mô tả API HTTP, trước đây tên là Swagger. Bản hiện hành là 3.1, dùng JSON Schema bản 2020-12 cho phần dữ liệu.</dd>
+<dt>Swagger</dt><dd>Giờ là tên bộ công cụ quanh OpenAPI: Swagger UI vẽ tài liệu, Swagger Editor kiểm lỗi file. Nhiều người vẫn gọi file OpenAPI là "file swagger".</dd>
+<dt>JSON Schema</dt><dd>Cách mô tả hình dạng của dữ liệu JSON: kiểu gì, trường nào bắt buộc, giới hạn ra sao. OpenAPI dùng nó cho body, tham số và response.</dd>
+<dt><code>paths</code></dt><dd>Phần chính của file: mỗi URL, mỗi method, gồm tham số, body và các response có thể có.</dd>
+<dt><code>components</code></dt><dd>Nơi đặt các schema dùng chung, như <code>Invoice</code> hay <code>Problem</code>, để các path trỏ tới bằng <code>$ref</code>.</dd>
+<dt>Code first, design first</dt><dd>Code first: viết code rồi sinh tài liệu, như bạn làm tuần này. Design first: viết file OpenAPI trước rồi mới code theo. Team lớn có nhiều client thường làm kiểu thứ hai.</dd>
+</dl>
+
+<h2>Một đoạn OpenAPI trông thế nào</h2>
+<pre><code>{
+  "openapi": "3.1.0",
+  "info": { "title": "hocphi API", "version": "1.0.0" },
+  "paths": {
+    "/api/invoices/{id}/payments": {
+      "post": {
+        "summary": "Ghi một khoản đóng",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaymentInput" } } }
+        },
+        "responses": {
+          "201": { "description": "Đã ghi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaymentCreated" } } } },
+          "409": { "description": "Đóng vượt số còn thiếu", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } },
+          "422": { "description": "Dữ liệu không hợp lệ", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      }
+    }
+  }
+}</code></pre>
+<p>Viết tay cả file như vậy cho tám endpoint là vài trăm dòng. Phần lớn trong đó là schema, và bạn đã có schema rồi.</p>
+
+<h2>Làm thử, bước 1: gom schema vào một chỗ</h2>
+<p>Script sinh tài liệu không import được file <code>route.ts</code>, vì route kéo theo pool database và <code>server-only</code>. Chuyển schema sang một file không phụ thuộc gì:</p>
+<pre><code>// src/lib/schemas.ts
+import { z } from 'zod';
+
+export const InvoiceStatus = z.enum(['unpaid', 'partial', 'paid']);
+
+export const InvoiceListQuery = z.strictObject({
+  month: z.iso.date().refine((d) =&gt; d.endsWith('-01'), 'Tháng phải là ngày mùng 1').optional()
+    .meta({ description: 'Ngày mùng 1 của tháng, ví dụ 2026-12-01' }),
+  status: z.string().transform((s) =&gt; s.split(',')).pipe(z.array(InvoiceStatus).min(1)).optional()
+    .meta({ description: 'unpaid, partial, paid, nối bằng dấu phẩy' }),
+  sort: z.enum(['id', '-id', 'amount', '-amount', 'remaining', '-remaining']).default('-id'),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().optional().meta({ description: 'nextCursor của trang trước' }),
+});
+
+export const PaymentInput = z.strictObject({
+  amount: z.number().int().positive().meta({ description: 'Số tiền, đơn vị đồng' }),
+});
+
+// Schema của response: route không cần chúng, nhưng tài liệu và test thì cần
+export const InvoiceSummary = z.strictObject({
+  id: z.number().int(),
+  className: z.string(),
+  studentName: z.string(),
+  billingMonth: z.iso.date(),
+  amount: z.number().int(),
+  paid: z.number().int(),
+  remaining: z.number().int(),
+  status: InvoiceStatus,
+});
+export const InvoiceList = z.strictObject({ invoices: z.array(InvoiceSummary), nextCursor: z.string().nullable() });
+
+export const Problem = z.object({
+  type: z.string(), title: z.string(), status: z.number().int(), detail: z.string().optional(),
+  instance: z.string().optional(), code: z.string(),
+});</code></pre>
+<p>Route giờ import <code>InvoiceListQuery</code> từ đây thay vì tự khai báo. Không có gì khác đổi.</p>
+
+<h2>Bước 2: dựng file OpenAPI</h2>
+<pre><code>// src/lib/openapi.ts
+import { z } from 'zod';
+import * as s from './schemas';
+
+/** JSON Schema cho OpenAPI 3.1: bỏ khoá $schema mà toJSONSchema thêm vào. */
+function schema(t: z.ZodType, io: 'input' | 'output' = 'output') {
+  const { $schema: _, ...rest } = z.toJSONSchema(t, { io });
+  return rest;
+}
+
+/** Biến một schema query thành danh sách parameters của OpenAPI. */
+function queryParams(t: z.ZodObject) {
+  const js = schema(t, 'input') as { properties: Record&lt;string, object&gt;; required?: string[] };
+  return Object.entries(js.properties).map(([name, sch]) =&gt; ({
+    name, in: 'query', required: js.required?.includes(name) ?? false, schema: sch,
+  }));
+}
+
+const ref = (name: string) =&gt; ({ $ref: `#/components/schemas/${name}` });
+const json = (name: string) =&gt; ({ 'application/json': { schema: ref(name) } });
+const problem = (description: string) =&gt; ({ description, content: { 'application/problem+json': { schema: ref('Problem') } } });
+
+export function buildOpenApi() {
+  return {
+    openapi: '3.1.0',
+    info: { title: 'hocphi API', version: '1.0.0' },
+    paths: {
+      '/api/invoices': {
+        get: {
+          summary: 'Hoá đơn của giáo viên đang đăng nhập',
+          parameters: queryParams(s.InvoiceListQuery),
+          responses: { 200: { description: 'Một trang hoá đơn', content: json('InvoiceList') }, 422: problem('Tham số không hợp lệ') },
+        },
+      },
+      // ... các path còn lại theo bảng trong docs/api.md
+    },
+    components: {
+      schemas: {
+        InvoiceList: schema(s.InvoiceList),
+        InvoiceSummary: schema(s.InvoiceSummary),
+        PaymentInput: schema(s.PaymentInput, 'input'),
+        Problem: schema(s.Problem),
+      },
+    },
+  };
+}
+</code></pre>
+<pre><code>// scripts/openapi.ts
+import { writeFile } from 'node:fs/promises';
+import { buildOpenApi } from '../src/lib/openapi';
+
+await writeFile('public/openapi.json', JSON.stringify(buildOpenApi(), null, 2) + '\n');
+console.log('Đã ghi public/openapi.json');</code></pre>
+<p>Tách làm hai file để test import được <code>buildOpenApi</code> mà không ghi file nào.</p>
+<p>Hai chỗ đáng chú ý:</p>
+<ul>
+<li><strong><code>io: 'input'</code></strong> cho schema của request: trường có <code>.default()</code> không bị coi là bắt buộc, và <code>status</code> hiện là chuỗi như client gửi, không phải mảng sau khi <code>transform</code>. Response thì dùng <code>'output'</code>, đúng hình dạng client nhận.</li>
+<li><strong><code>.refine()</code> không hiện trong tài liệu.</strong> JSON Schema không có cách diễn tả "phải là ngày mùng 1", nên ghi điều đó vào <code>.meta({ description })</code>.</li>
+</ul>
+<p>Thêm <code>"openapi": "tsx scripts/openapi.ts"</code> vào <code>scripts</code> của <code>package.json</code>, chạy <code>npm run openapi</code>, rồi dán file vào <a href="https://editor.swagger.io/" target="_blank" rel="noopener noreferrer">Swagger Editor</a>. Bên phải là trang tài liệu, bên trái báo lỗi nếu có. Next.js phục vụ sẵn mọi file trong <code>public/</code>, nên file có ở <code>localhost:3000/openapi.json</code>.</p>
+
+<h2>Bước 3: test giữ tài liệu khớp với code</h2>
+<pre><code>// test/openapi.test.ts
+import { readFile } from 'node:fs/promises';
+import { buildOpenApi } from '@/lib/openapi';
+import { InvoiceList } from '@/lib/schemas';
+
+test('public/openapi.json khớp với code', async () =&gt; {
+  const onDisk = JSON.parse(await readFile('public/openapi.json', 'utf8'));
+  expect(onDisk, 'Chạy npm run openapi rồi commit lại').toEqual(buildOpenApi());
+});
+
+// Trong test của GET /api/invoices
+test('response đúng hình dạng đã mô tả', async () =&gt; {
+  const res = await getInvoices('/api/invoices?month=2026-12-01');
+  const body = await res.json();
+  expect(() =&gt; InvoiceList.parse(body)).not.toThrow();
+});</code></pre>
+<p>Test thứ nhất đỏ khi ai đó sửa schema mà quên sinh lại file. Test thứ hai đỏ khi route trả một trường không có trong schema: <code>strictObject</code> không nhận trường lạ. Thử đổi <code>remaining</code> thành <code>left</code> trong <code>toInvoiceSummary</code> để thấy nó đỏ.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"OpenAPI và REST là hai lựa chọn, chọn một."</span><span class="fix">REST là cách thiết kế API. OpenAPI là cách mô tả nó. API REST nào cũng mô tả được bằng OpenAPI.</span></p>
+  <p><span class="wrong">"Có file OpenAPI rồi thì không cần README."</span><span class="fix">OpenAPI nói từng endpoint nhận gì trả gì. Nó không kể vì sao chọn cursor, cách xác thực, hay luồng làm việc của giáo viên. README vẫn cần.</span></p>
+  <p><span class="wrong">"Sinh tài liệu từ code thì chắc chắn đúng."</span><span class="fix">Chỉ đúng với những gì schema diễn tả được. Ràng buộc trong refine, status code nào route thật sự trả, bạn vẫn phải viết vào và có test kiểm.</span></p>
+  <p><span class="wrong">"Đặt schema response là z.object là đủ."</span><span class="fix">z.object lặng lẽ bỏ trường lạ khi parse, nên route trả thừa trường test vẫn xanh. Dùng strictObject cho schema response trong test.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Vì sao schema của request dùng <code>io: 'input'</code>?</summary><div><p>Vì client gửi dữ liệu trước khi zod áp giá trị mặc định và <code>transform</code>. Với <code>'output'</code>, tài liệu sẽ nói <code>limit</code> là bắt buộc và <code>status</code> là mảng, đều sai với điều client phải gửi.</p></div></details>
+<details><summary>Bạn đổi tên <code>className</code> thành <code>class</code> trong schema. Test nào đỏ trước?</summary><div><p>Test so <code>openapi.json</code> trên đĩa với bản sinh lại. Sau khi chạy lại <code>npm run openapi</code>, test parse response đỏ tiếp nếu <code>toInvoiceSummary</code> vẫn trả <code>className</code>.</p></div></details>
+<details><summary>Ràng buộc "tháng phải là ngày mùng 1" có hiện trong openapi.json không?</summary><div><p>Không, vì nó là <code>.refine()</code>. Ghi nó vào <code>description</code> bằng <code>.meta()</code>.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Bạn tài liệu hoá API thế nào?</summary><div><p>Bằng một file OpenAPI 3.1 sinh từ chính các schema zod mà route dùng để validate, nên tài liệu không lệch khỏi code. Có test so file đã commit với bản sinh lại, và test kiểm response thật khớp với schema response. Từ file đó tôi có trang tài liệu bấm thử được và kiểu TypeScript cho client. README vẫn giải thích những gì file không nói được, như xác thực và cách phân trang.</p></div></details>
+  <details><summary>Code first và design first khác nhau thế nào? Bạn chọn cái nào?</summary><div><p>Design first viết file OpenAPI trước, các bên thống nhất rồi mới code, hợp khi có nhiều team hoặc client bên ngoài chờ API. Code first viết code rồi sinh tài liệu, nhanh hơn khi một người làm cả hai đầu. Với hocphi tôi chọn code first. Nếu sau này có ứng dụng điện thoại do người khác làm, tôi sẽ chốt thay đổi trên file OpenAPI trước khi code.</p></div></details>
+  <details><summary>Làm sao biết một thay đổi API có phá client không?</summary><div><p>So file OpenAPI của bản cũ và bản mới. Có công cụ như oasdiff báo riêng các thay đổi phá vỡ: bỏ trường, đổi kiểu, thêm tham số bắt buộc. Có thể chạy nó trong CI cho mỗi pull request.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>OpenAPI là bản mô tả API máy đọc được. Sinh nó từ schema zod bằng z.toJSONSchema để không lệch.</li>
+<li>Request dùng io: 'input', response dùng 'output'. Những gì refine kiểm thì ghi vào description.</li>
+<li>Test so file trên đĩa với bản sinh lại, và parse response thật bằng strictObject.</li>
+</ol>
+</div>

@@ -1,0 +1,105 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Thay đổi <strong>thêm vào</strong> (trường mới, endpoint mới, tham số không bắt buộc) không làm vỡ client, nên cứ làm. Thay đổi <strong>phá vỡ</strong> (bỏ hay đổi tên trường, đổi kiểu, thêm tham số bắt buộc, đổi ý nghĩa) thì phải ra phiên bản mới như <code>/api/v2/</code>, báo trước bằng header <code>Deprecation</code> và <code>Sunset</code>, rồi chỉ tắt bản cũ khi không còn ai gọi.</p>
+<p>Hình dung một con đường đang có xe chạy. Mở thêm làn thì không ai bị ảnh hưởng. Đổi chiều một làn thì phải cắm biển báo trước hàng tháng, làm đường tránh, và chỉ đóng đường cũ khi xe đã quen đường mới.</p>
+</div>
+
+<h2>Vì sao phải nghĩ tới phiên bản trước khi có client</h2>
+<p>API của hocphi hiện chỉ có một client: chính test của bạn. Đổi gì cũng chỉ cần sửa test trong cùng một commit. Nhưng sẽ đến lúc có client bạn không sửa được:</p>
+<ul>
+<li>Bản app cũ trên điện thoại phụ huynh chưa cập nhật.</li>
+<li>Một giáo viên viết script riêng gọi <code>/api/invoices</code> để xuất ra Excel.</li>
+<li>Tab trình duyệt mở từ hôm qua, chạy JavaScript cũ, gọi API của bản vừa deploy.</li>
+</ul>
+<p>Điều cuối xảy ra với mọi web app, ngay cả khi chỉ có một client: mỗi lần deploy, có vài phút giao diện cũ và API mới chạy cùng nhau. Biết thay đổi nào phá vỡ thì biết khi nào phải cẩn thận.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Thay đổi phá vỡ (breaking change)</dt><dd>Thay đổi làm một client đang chạy đúng bị sai mà client đó không đổi gì.</dd>
+<dt>Tương thích ngược (backward compatible)</dt><dd>Client viết cho bản cũ vẫn chạy đúng với bản mới.</dd>
+<dt>Tolerant reader</dt><dd>Nguyên tắc cho client: bỏ qua trường lạ, không phụ thuộc thứ tự trường. Client theo nguyên tắc này thì server thêm trường thoải mái.</dd>
+<dt><code>Deprecation</code></dt><dd>Header theo RFC 9745 báo endpoint đã bị khuyến cáo không dùng, kể từ một thời điểm: <code>Deprecation: @1796083200</code> (số giây Unix).</dd>
+<dt><code>Sunset</code></dt><dd>Header theo RFC 8594 báo thời điểm endpoint sẽ ngừng hoạt động: <code>Sunset: Wed, 30 Jun 2027 23:59:59 GMT</code>.</dd>
+<dt>Phiên bản trên URL</dt><dd><code>/api/v1/invoices</code> và <code>/api/v2/invoices</code>. Dễ thấy, dễ route, dễ thử bằng curl. Cách phổ biến nhất.</dd>
+<dt>Phiên bản trên header</dt><dd>Client gửi <code>Accept: application/vnd.hocphi.v2+json</code> hoặc một header riêng. URL không đổi, nhưng khó thử bằng trình duyệt và dễ quên.</dd>
+</dl>
+
+<h2>Thay đổi nào phá vỡ, thay đổi nào không</h2>
+<div class="tbl"><table>
+<thead><tr><th>Thay đổi</th><th>Phá vỡ?</th><th>Vì sao</th></tr></thead>
+<tbody>
+<tr><td>Thêm trường vào response</td><td>Không</td><td>Client tolerant reader bỏ qua trường lạ</td></tr>
+<tr><td>Thêm endpoint mới</td><td>Không</td><td>Chưa ai gọi nó</td></tr>
+<tr><td>Thêm tham số query không bắt buộc, có mặc định giữ hành vi cũ</td><td>Không</td><td>Client cũ không gửi, kết quả như trước</td></tr>
+<tr><td>Bỏ hoặc đổi tên một trường trong response</td><td>Có</td><td>Client đọc trường đó nhận <code>undefined</code></td></tr>
+<tr><td>Đổi kiểu, như <code>amount</code> từ số sang chuỗi</td><td>Có</td><td>Phép cộng thành nối chuỗi</td></tr>
+<tr><td>Thêm trường bắt buộc vào body</td><td>Có</td><td>Request cũ bị 422</td></tr>
+<tr><td>Đổi status code thành công, như 200 thành 201</td><td>Có thể</td><td>Client kiểm <code>status === 200</code> sẽ coi là lỗi</td></tr>
+<tr><td>Thêm giá trị mới vào một enum trong response</td><td>Có thể</td><td>Client có <code>switch</code> không có nhánh mặc định sẽ không biết xử lý</td></tr>
+<tr><td>Đổi hành vi mà không đổi hình dạng, như thêm giới hạn 50 dòng</td><td>Có</td><td>Khó thấy nhất: không có lỗi nào, chỉ có dữ liệu thiếu</td></tr>
+</tbody>
+</table></div>
+
+<h2>Làm thử: chấm điểm các thay đổi của tuần này</h2>
+<p>Viết mục Changes trong <code>docs/api.md</code>. Đây là bảng của tôi, so với bạn:</p>
+<div class="tbl"><table>
+<thead><tr><th>Thay đổi tuần 7</th><th>Phá vỡ?</th></tr></thead>
+<tbody>
+<tr><td>Lỗi chuyển từ <code>{ error: { code } }</code> sang problem+json</td><td>Có: client đọc <code>body.error.code</code> nhận <code>undefined</code>. Giữ <code>code</code> ở cấp ngoài cùng giúp client mới, không cứu được client cũ.</td></tr>
+<tr><td><code>GET /api/invoices</code> trả tối đa 50 dòng, có <code>nextCursor</code></td><td>Có: một tháng có 80 hoá đơn thì client cũ chỉ thấy 50 mà không có lỗi gì.</td></tr>
+<tr><td>Thêm <code>remaining</code>, <code>status</code> vào mỗi hoá đơn</td><td>Không.</td></tr>
+<tr><td><code>month</code> từ bắt buộc thành không bắt buộc</td><td>Không: request cũ vẫn gửi <code>month</code> và vẫn đúng.</td></tr>
+<tr><td>Tham số lạ trả 422, vì đổi sang <code>strictObject</code></td><td>Có thể: client nào lỡ gửi thêm <code>?t=123</code> để chống cache sẽ bắt đầu nhận lỗi.</td></tr>
+<tr><td><code>POST</code> khoản đóng thêm header <code>Location</code></td><td>Không.</td></tr>
+</tbody>
+</table></div>
+<p>Với hocphi hôm nay, câu trả lời đúng là đổi thẳng: client duy nhất là test, và bạn sửa chúng trong cùng pull request. Không cần <code>/api/v2</code>. Viết bảng này ra là để tập nhìn thấy những dòng "Có", vì đến khi có client thật thì chính những dòng đó cần một kế hoạch.</p>
+
+<h2>Khi buộc phải phá: ra v2, báo trước, rồi mới tắt v1</h2>
+<p>Giả sử đã có app điện thoại dùng <code>/api/invoices</code>, và bạn cần đổi lỗi sang problem+json. Các bước:</p>
+<ol class="steps">
+<li><strong>Thêm <code>/api/v2/invoices</code></strong> với hành vi mới. Code chung nằm ở store, nên hai route chỉ khác cách đọc tham số và cách trả lỗi.</li>
+<li><strong>Đánh dấu v1</strong> bằng header trên mọi response, để client và công cụ giám sát thấy:
+<pre><code>// src/app/api/invoices/route.ts (bản v1)
+const DEPRECATED = {
+  Deprecation: '@1796083200',                         // 2026-12-01
+  Sunset: 'Wed, 30 Jun 2027 23:59:59 GMT',
+  Link: '&lt;/api/v2/invoices&gt;; rel="successor-version"',
+};
+return Response.json({ invoices }, { headers: DEPRECATED });</code></pre></li>
+<li><strong>Đếm ai còn gọi v1</strong>: ghi log mỗi request vào v1, kèm phiên bản app nếu client gửi.</li>
+<li><strong>Tắt v1</strong> sau ngày Sunset, khi log cho thấy không còn ai gọi. Lúc đó v1 trả <code>410 Gone</code> kèm problem+json chỉ sang v2, thay vì <code>404</code>.</li>
+</ol>
+<p>Chỉ tăng phiên bản cho thay đổi phá vỡ. Thêm trường mới vào v2 thì vẫn là v2. API nào tới v7 sau hai năm thường là API không phân biệt được thêm vào và phá vỡ.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Mỗi lần deploy nên tăng phiên bản API."</span><span class="fix">Phiên bản API chỉ tăng khi có thay đổi phá vỡ. Phần lớn thay đổi là thêm vào và không cần phiên bản mới.</span></p>
+  <p><span class="wrong">"Thêm trường mới vào response thì an toàn tuyệt đối."</span><span class="fix">An toàn với client tolerant reader. Client kiểm schema chặt, hay so cả object trong test, vẫn có thể vỡ. Ghi thay đổi vào changelog của API dù nó nhỏ.</span></p>
+  <p><span class="wrong">"Chỉ có một client của mình thì không bao giờ có thay đổi phá vỡ."</span><span class="fix">Mỗi lần deploy, tab trình duyệt mở sẵn vẫn chạy JavaScript cũ và gọi API mới. Thay đổi phá vỡ nên đi theo hai bước: server hiểu cả hai kiểu trước, client chuyển sau.</span></p>
+  <p><span class="wrong">"Đến ngày Sunset thì xoá route v1."</span><span class="fix">Xem log trước. Còn client quan trọng đang gọi thì liên hệ họ và lùi ngày. Khi tắt, trả 410 Gone có hướng dẫn, đừng để client nhận 404 mà không hiểu vì sao.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Đổi <code>billingMonth</code> từ <code>"2026-12-01"</code> thành <code>"2026-12"</code>. Phá vỡ không?</summary><div><p>Có. Kiểu vẫn là chuỗi, nhưng định dạng đổi: client nào đưa giá trị vào <code>new Date()</code> hay so sánh với ngày sẽ sai.</p></div></details>
+<details><summary>Thêm <code>?includePayments=true</code>, mặc định là <code>false</code>. Phá vỡ không?</summary><div><p>Không. Client cũ không gửi tham số, nhận đúng response như trước.</p></div></details>
+<details><summary>Header <code>Deprecation</code> và <code>Sunset</code> khác nhau thế nào?</summary><div><p><code>Deprecation</code> nói "từ lúc này, đừng dùng nữa". <code>Sunset</code> nói "đến lúc này, nó sẽ ngừng chạy". Thường gửi cả hai, kèm <code>Link</code> chỉ tới bản thay thế.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Bạn đánh phiên bản API thế nào?</summary><div><p>Tôi cố để hiếm khi phải đánh: phần lớn thay đổi là thêm vào, tương thích ngược, và client được viết theo kiểu bỏ qua trường lạ. Khi buộc phải phá vỡ, tôi đặt phiên bản trên URL như <code>/v2/</code>, vì dễ thấy, dễ route và dễ thử. Bản cũ chạy song song, gửi header <code>Deprecation</code> và <code>Sunset</code>, và tôi theo dõi log để chỉ tắt khi không còn ai gọi.</p></div></details>
+  <details><summary>Kể vài ví dụ thay đổi phá vỡ khó nhận ra.</summary><div><p>Thêm giới hạn số dòng trả về: không có lỗi, chỉ có dữ liệu thiếu. Thêm một giá trị mới vào enum trong response mà client có <code>switch</code> không có nhánh mặc định. Đổi định dạng ngày trong một trường chuỗi. Bắt đầu từ chối tham số lạ mà trước đây bị bỏ qua. Tôi bắt các trường hợp này bằng cách so file OpenAPI giữa hai bản và đọc kỹ những thay đổi về hành vi.</p></div></details>
+  <details><summary>Deploy một thay đổi phá vỡ giữa frontend và backend của cùng một app thì làm sao cho an toàn?</summary><div><p>Chia thành hai lần deploy, giống expand và contract ở migration. Lần một, backend hiểu cả kiểu cũ lẫn kiểu mới. Lần hai, khi mọi client đã chuyển, bỏ kiểu cũ. Như vậy tab trình duyệt đang chạy JavaScript cũ vẫn gọi được backend mới trong lúc deploy.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Thêm vào thì không phá vỡ. Bỏ, đổi tên, đổi kiểu, thêm bắt buộc, đổi hành vi thì phá vỡ.</li>
+<li>Khi buộc phải phá: ra /v2, gửi Deprecation và Sunset trên v1, đếm ai còn gọi, rồi mới tắt bằng 410.</li>
+<li>Ngay cả app chỉ có một client cũng có lúc bản cũ và bản mới chạy cùng nhau. Đổi theo hai bước.</li>
+</ol>
+</div>

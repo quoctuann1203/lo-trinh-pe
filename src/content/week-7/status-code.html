@@ -1,0 +1,145 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Status code là câu trả lời ngắn nhất của server, và nhiều client chỉ đọc mỗi nó. Chọn đúng mã, và gửi kèm đúng header mà mã đó cần: <code>201</code> có <code>Location</code> chỉ tới thứ vừa tạo, <code>204</code> không có body, <code>429</code> có <code>Retry-After</code>.</p>
+<p>Hình dung đèn giao thông. Người lái không cần đọc biển giải thích, chỉ nhìn màu là biết đi hay dừng. Status code là cái đèn, còn body là tấm biển giải thích cho ai muốn đọc thêm.</p>
+</div>
+
+<h2>Vì sao không trả 200 cho mọi thứ</h2>
+<p>Một kiểu API hay gặp:</p>
+<pre><code>HTTP/1.1 200 OK
+{ "success": false, "error": "Số tiền lớn hơn số còn thiếu" }</code></pre>
+<p>Người đọc hiểu, nhưng máy thì không:</p>
+<ul>
+<li><code>fetch</code> đặt <code>res.ok</code> là <code>true</code>. Code của client phải nhớ đọc thêm <code>success</code> ở mọi chỗ, và chỉ cần quên một chỗ là lỗi bị coi như thành công.</li>
+<li>Công cụ giám sát đếm tỉ lệ lỗi theo status code. Với API này, tỉ lệ lỗi luôn là 0%.</li>
+<li>Cache và proxy có thể lưu response "thành công" này và trả lại cho người sau.</li>
+</ul>
+<p>Ngược lại, trả <code>500</code> cho lỗi của client làm bạn bị gọi dậy lúc nửa đêm vì một người gõ sai số tiền.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt><code>Location</code></dt><dd>Header chỉ tới URL của tài nguyên vừa tạo, gửi kèm <code>201</code>. Client đọc nó để biết id mới mà không cần đoán.</dd>
+<dt><code>Allow</code></dt><dd>Header liệt kê các method mà URL hỗ trợ, như <code>Allow: GET, POST</code>. Chuẩn HTTP bắt buộc gửi nó kèm <code>405</code>.</dd>
+<dt><code>Retry-After</code></dt><dd>Số giây client nên chờ trước khi thử lại, gửi kèm <code>429</code> hoặc <code>503</code>.</dd>
+<dt>Null body status</dt><dd>Các mã không được có body, như <code>204</code> và <code>304</code>. Trong Node, <code>new Response('...', { status: 204 })</code> ném lỗi ngay.</dd>
+<dt>400 và 422</dt><dd><code>400</code>: server không đọc nổi request, như JSON hỏng. <code>422</code>: đọc được, nhưng dữ liệu không hợp lệ, như số tiền âm.</dd>
+<dt>415</dt><dd>Unsupported Media Type: body không đúng định dạng mà endpoint nhận, như gửi form trong khi endpoint chỉ nhận JSON.</dd>
+</dl>
+
+<h2>Chọn mã cho từng tình huống của hocphi</h2>
+<div class="tbl"><table>
+<thead><tr><th>Tình huống</th><th>Mã</th><th>Đi kèm</th></tr></thead>
+<tbody>
+<tr><td>Đọc thành công, kể cả danh sách rỗng</td><td><code>200</code></td><td>Body là dữ liệu</td></tr>
+<tr><td>Ghi khoản đóng thành công</td><td><code>201</code></td><td><code>Location: /api/payments/123</code>, body là khoản đóng</td></tr>
+<tr><td>Gửi lại cùng <code>Idempotency-Key</code></td><td><code>201</code></td><td>Đúng response của lần đầu</td></tr>
+<tr><td>Xoá khoản đóng thành công</td><td><code>204</code></td><td>Không có body</td></tr>
+<tr><td>Body không phải JSON</td><td><code>400</code></td><td></td></tr>
+<tr><td>Chưa đăng nhập</td><td><code>401</code></td><td></td></tr>
+<tr><td>Hoá đơn không có, hoặc của giáo viên khác</td><td><code>404</code></td><td>Không nói rõ là cái nào</td></tr>
+<tr><td>Gọi <code>PUT</code> lên URL chỉ có <code>GET</code></td><td><code>405</code></td><td><code>Allow</code></td></tr>
+<tr><td>Đóng vượt số còn thiếu, hoá đơn đang bị khoá</td><td><code>409</code></td><td>Số còn thiếu trong body</td></tr>
+<tr><td>Gửi form thay vì JSON</td><td><code>415</code></td><td></td></tr>
+<tr><td>Số tiền âm, thiếu trường, <code>?sort=</code> lạ</td><td><code>422</code></td><td>Danh sách trường lỗi</td></tr>
+<tr><td>Gọi quá nhiều lần</td><td><code>429</code></td><td><code>Retry-After</code></td></tr>
+<tr><td>Lỗi trong code của bạn</td><td><code>500</code></td><td>Không bao giờ kèm stack trace</td></tr>
+<tr><td>Database không trả lời</td><td><code>503</code></td><td><code>Retry-After</code> nếu biết</td></tr>
+</tbody>
+</table></div>
+<p>Danh sách rỗng là <code>200</code> với mảng rỗng, không phải <code>404</code>. Collection <code>/api/invoices</code> vẫn tồn tại, chỉ là tháng này chưa có hoá đơn nào. <code>404</code> cho danh sách rỗng làm client phải coi "không có" là lỗi.</p>
+
+<h2>Làm thử: 201 kèm Location, và 204</h2>
+<pre><code>// src/app/api/invoices/[id]/payments/route.ts: nhánh thành công
+case 'ok':
+  return Response.json(
+    { payment: result.payment, remaining: result.remaining },
+    { status: 201, headers: { Location: `/api/payments/${result.payment.id}` } },
+  );</code></pre>
+<pre><code>// src/app/api/payments/[id]/route.ts
+import { z } from 'zod';
+import { currentTeacherId } from '@/lib/auth';
+import { pool } from '@/lib/db/pool';
+import { deletePayment } from '@/lib/db/payments';
+import { problem } from '@/lib/http';
+
+const PaymentId = z.coerce.number().int().positive();
+
+export async function DELETE(_request: Request, ctx: RouteContext&lt;'/api/payments/[id]'&gt;) {
+  const id = PaymentId.safeParse((await ctx.params).id);
+  if (!id.success) return problem('NOT_FOUND', 'Không có khoản đóng này');
+  const deleted = await deletePayment(pool, currentTeacherId(), id.data);
+  if (!deleted) return problem('NOT_FOUND', 'Không có khoản đóng này');
+  return new Response(null, { status: 204 });
+}</code></pre>
+<p>Chú ý dòng cuối là <code>new Response(null, ...)</code>. Thử đổi thành <code>Response.json({ ok: true }, { status: 204 })</code> rồi gọi: Node ném <code>TypeError</code> vì <code>204</code> không được có body, và client nhận <code>500</code>.</p>
+<p>Next.js tự trả <code>405</code> cho method bạn không export, nhưng response đó không có header <code>Allow</code>. Còn <code>OPTIONS</code> thì Next.js tự trả <code>204</code> kèm <code>Allow</code> đúng. Kiểm bằng curl:</p>
+<pre><code>curl -i -X PUT localhost:3000/api/payments/1
+# HTTP/1.1 405 Method Not Allowed   (không có Allow)
+curl -i -X OPTIONS localhost:3000/api/payments/1
+# HTTP/1.1 204 No Content
+# allow: DELETE, OPTIONS</code></pre>
+<p>Với API nội bộ như hocphi, như vậy là đủ. API cho người ngoài dùng thì nên tự export các method còn lại và trả <code>405</code> kèm <code>Allow</code>.</p>
+
+<h2>Test bảng cho mọi nhánh</h2>
+<p>Mỗi nhánh một dòng. Thêm một nhánh lỗi mới là thêm một dòng, và đọc bảng là thấy ngay chỗ nào chưa có test:</p>
+<pre><code>// test/payments-status.test.ts
+const cases = [
+  ['đóng hợp lệ',        { amount: 100_000 },       'application/json',  201, null],
+  ['body không phải JSON', '{amount:',              'application/json',  400, 'INVALID_JSON'],
+  ['gửi form',           'amount=100000',          'application/x-www-form-urlencoded', 415, 'UNSUPPORTED_MEDIA_TYPE'],
+  ['số tiền âm',         { amount: -5 },            'application/json',  422, 'VALIDATION'],
+  ['trường lạ',          { amount: 1, note: 'x' },  'application/json',  422, 'VALIDATION'],
+  ['đóng vượt',          { amount: 99_000_000 },    'application/json',  409, 'OVERPAYMENT'],
+] as const;
+
+test.each(cases)('%s', async (_name, body, type, status, code) =&gt; {
+  const res = await postPayment(invoiceId, body, type);
+  expect(res.status).toBe(status);
+  if (status === 201) {
+    expect(res.headers.get('location')).toMatch(/^\/api\/payments\/\d+$/);
+  } else {
+    expect(res.headers.get('content-type')).toBe('application/problem+json');
+    expect((await res.json()).code).toBe(code);
+  }
+});
+
+test('xoá trả 204 không body, xoá lần hai trả 404', async () =&gt; {
+  const id = await createPayment(invoiceId, 100_000);
+  const first = await deletePaymentRequest(id);
+  expect(first.status).toBe(204);
+  expect(await first.text()).toBe('');
+  expect((await deletePaymentRequest(id)).status).toBe(404);
+});</code></pre>
+<p><code>postPayment</code> gọi thẳng hàm <code>POST</code> của route với một <code>Request</code> tự tạo, như cách bạn test route trong tuần 5. Kiểm <code>content-type</code> của lỗi là phần của chủ đề tiếp theo.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Trả 200 rồi để success: false trong body là đủ."</span><span class="fix">res.ok sẽ là true, công cụ giám sát thấy 0% lỗi, cache có thể lưu lại. Lỗi phải là mã 4xx hoặc 5xx.</span></p>
+  <p><span class="wrong">"Danh sách rỗng thì trả 404."</span><span class="fix">Collection vẫn tồn tại, chỉ là chưa có phần tử. Trả 200 với mảng rỗng để client không phải coi "chưa có gì" là lỗi.</span></p>
+  <p><span class="wrong">"Dữ liệu sai thì trả 400, cần gì 422."</span><span class="fix">Nhiều API làm vậy và vẫn ổn. hocphi tách hai mã để client biết lỗi nằm ở đâu: 400 là request hỏng, sửa code gửi đi; 422 là dữ liệu sai, cho người dùng sửa form. Chọn một quy ước và giữ đúng nó.</span></p>
+  <p><span class="wrong">"Tạo xong trả 200 cũng được."</span><span class="fix">201 kèm Location cho client biết có thứ mới và nó ở đâu. Gửi lại cùng Idempotency-Key cũng trả 201 như lần đầu, để client không phải xử lý hai kiểu.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Giáo viên A gọi <code>GET /api/invoices/42</code>, mà hoá đơn 42 là của giáo viên B. Trả 403 hay 404?</summary><div><p>404, giống hệt khi hoá đơn không tồn tại. Trả 403 cho người lạ biết id 42 có thật, và họ có thể dò từng id để đếm số hoá đơn của bạn.</p></div></details>
+<details><summary>Client gửi <code>{"amount": "một trăm nghìn"}</code>. Mã nào?</summary><div><p>422. JSON đọc được, chỉ là giá trị sai kiểu. Nếu body là <code>{amount:</code> thì mới là 400.</p></div></details>
+<details><summary>Vì sao <code>Response.json({}, { status: 204 })</code> làm request trả 500?</summary><div><p>Theo chuẩn Fetch, 204 không được có body. <code>Response.json</code> luôn tạo body, nên constructor ném <code>TypeError</code>. Route không bắt lỗi đó, và Next.js trả 500.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>400 và 422 khác nhau thế nào? Bạn dùng cái nào?</summary><div><p>400 là server không đọc được request: JSON hỏng, thiếu header bắt buộc. 422 là đọc được nhưng nội dung không hợp lệ: số tiền âm, ngày sai định dạng. Tôi tách hai mã vì chúng chỉ ra hai loại lỗi khác nhau: 400 thường là lỗi code của client, 422 thường là lỗi người dùng nhập. Nếu dự án đã quen dùng 400 cho cả hai thì tôi giữ quy ước của dự án, miễn là body nói rõ trường nào sai.</p></div></details>
+  <details><summary>Một POST tạo mới nên trả gì?</summary><div><p>201 Created, header <code>Location</code> trỏ tới tài nguyên mới, và body là tài nguyên đó để client khỏi gọi thêm một GET. Nếu request được gửi lại với cùng idempotency key thì trả đúng response của lần đầu, cũng là 201.</p></div></details>
+  <details><summary>Khi nào bạn trả 404 thay cho 403?</summary><div><p>Khi chính việc tài nguyên có tồn tại hay không đã là thông tin cần giấu. Hoá đơn của giáo viên khác thì trả 404 để không ai dò được id nào có thật. 403 dành cho khi người dùng biết tài nguyên có đó nhưng không được làm việc này, như phụ huynh xem được hoá đơn của con mình nhưng không được xoá khoản đóng.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Lỗi phải là 4xx hoặc 5xx, không bao giờ là 200 kèm success: false. Danh sách rỗng vẫn là 200.</li>
+<li>201 kèm Location, 204 không body, 405 kèm Allow, 429 kèm Retry-After.</li>
+<li>400 là request hỏng, 422 là dữ liệu sai, 409 là xung đột với trạng thái hiện tại. Viết test bảng, mỗi nhánh một dòng.</li>
+</ol>
+</div>
