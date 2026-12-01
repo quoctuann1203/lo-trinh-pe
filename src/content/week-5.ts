@@ -77,8 +77,8 @@ export const week5: Week = {
       day: 'Thứ Ba',
       lead: 'Mỗi kết nối tới PostgreSQL là một tiến trình riêng trên server, và mở nó tốn vài mili-giây. Pool giữ sẵn một nhóm kết nối đã mở, cho các request mượn rồi trả. Gần như mọi app Node nói chuyện với Postgres đều đi qua một pool.',
       videos: [
-        { id: 'GTeCtIoV2Tw', title: 'Connection Pooling in PostgresSQL with NodeJS (Performance Numbers)', source: 'Hussein Nasser', why: 'Dùng đúng thư viện pg, đo thời gian mở kết nối mới so với dùng pool. Video cũ nhưng API của pg vẫn y nguyên.' },
-        { id: 'c4-ZXggYOsA', title: 'Database connection pools make every engineer go crazy.. here\'s why', source: 'Software Developer Diaries', why: 'Vì sao pool to hơn không nhanh hơn, và cách nghĩ về con số max.' },
+        { id: 'GTeCtIoV2Tw', title: 'Connection Pooling in PostgresSQL with NodeJS (Performance Numbers)', source: 'Hussein Nasser', kind: 'giai-thich', minutes: 9, start: 180, end: 721, why: 'Đoạn chính: mở kết nối mới cho mỗi truy vấn so với dùng pool, rồi đo thời gian. Video cũ nhưng API của pg vẫn y nguyên.' },
+        { id: 'c4-ZXggYOsA', title: 'Database connection pools make every engineer go crazy.. here\'s why', source: 'Software Developer Diaries', kind: 'giai-thich', minutes: 7.7, why: 'Vì sao pool to hơn không nhanh hơn, và cách nghĩ về con số max.' },
       ],
       videoNote: 'Tài liệu chính thức: <a href="https://node-postgres.com/apis/pool" target="_blank" rel="noopener noreferrer">node-postgres.com/apis/pool</a>.',
     },
@@ -89,8 +89,9 @@ export const week5: Week = {
       day: 'Thứ Ba',
       lead: 'Nối chuỗi người dùng gõ vào câu SQL là cách nhanh nhất để mất database. Tham số <code>$1</code> gửi giá trị đi riêng với câu lệnh, nên database không bao giờ đọc giá trị đó như SQL.',
       videos: [
-        { id: 'ciNHn38EyRc', title: 'Running an SQL Injection Attack', source: 'Computerphile', why: 'Xem một cuộc tấn công thật từ đầu tới cuối, từ dấu nháy đầu tiên tới lúc lấy được cả bảng mật khẩu.' },
-        { id: 'WONbg6ZjiXk', title: 'SQL Injection Prevention: Security Simplified', source: 'Vickie Li Dev', why: 'Truy vấn có tham số là gì, vì sao nó chặn được, và chỗ nào nó không giúp được, như tên cột.' },
+        { id: 'ciNHn38EyRc', title: 'Running an SQL Injection Attack', source: 'Computerphile', kind: 'giai-thich', minutes: 4.8, start: 64, end: 351, why: 'Đoạn đầu cuộc tấn công: thử một dấu nháy, rồi lôi ra được mọi dòng trong bảng.' },
+        { id: 'WONbg6ZjiXk', title: 'SQL Injection Prevention: Security Simplified', source: 'Vickie Li Dev', kind: 'giai-thich', minutes: 9.7, why: 'Truy vấn có tham số là gì, vì sao nó chặn được, và chỗ nào nó không giúp được, như tên cột.' },
+        { id: 'ciNHn38EyRc', title: 'Running an SQL Injection Attack', source: 'Computerphile', kind: 'xem-them', minutes: 17.2, why: 'Trọn cuộc tấn công 17 phút, tới lúc lấy được cả bảng mật khẩu.' },
       ],
     },
     {
@@ -100,7 +101,7 @@ export const week5: Week = {
       day: 'Thứ Ba',
       lead: 'Dòng trả về từ <code>pg</code> không phải object bạn muốn trả cho client: tên cột là <code>snake_case</code>, <code>bigint</code> là chuỗi, <code>date</code> bị lệch múi giờ. Lớp store là nơi duy nhất biết những chuyện đó, để phần còn lại của app làm việc với object sạch.',
       videos: [
-        { id: 'Twu21yltjvo', title: 'Repository Pattern Explained: Can You Afford to Skip It?', source: 'About Clean Code', why: 'Hai phút về ý tưởng tách phần đọc ghi dữ liệu ra một lớp riêng. Ví dụ dùng C#, nhưng ý tưởng giống hệt.' },
+        { id: 'Twu21yltjvo', title: 'Repository Pattern Explained: Can You Afford to Skip It?', source: 'About Clean Code', kind: 'giai-thich', minutes: 2.5, why: 'Hai phút về ý tưởng tách phần đọc ghi dữ liệu ra một lớp riêng. Ví dụ dùng C#, nhưng ý tưởng giống hệt.' },
       ],
       videoNote: 'Bảng kiểu dữ liệu của pg: <a href="https://node-postgres.com/features/types" target="_blank" rel="noopener noreferrer">node-postgres.com/features/types</a>.',
     },
@@ -111,7 +112,8 @@ export const week5: Week = {
       day: 'Thứ Năm',
       lead: 'Kho trong bộ nhớ không có UNIQUE, không có khoá ngoại, không có transaction. Muốn biết code của bạn đúng với PostgreSQL thì phải chạy test trên PostgreSQL, trong một database riêng được dựng lại từ migration mỗi lần chạy test.',
       videos: [
-        { id: 'oYYXQSgn-bA', title: 'Node.js Integration Tests with a Real Postgres Database (Testcontainers + Vitest)', source: 'Alex Rusin', why: 'Vì sao test trỏ vào database dev có thể vẫn xanh khi bạn đã xoá một ràng buộc. Video dùng Testcontainers, bạn dùng Docker Compose sẵn có, nhưng lý do giống nhau.' },
+        { id: 'oYYXQSgn-bA', title: 'Node.js Integration Tests with a Real Postgres Database (Testcontainers + Vitest)', source: 'Alex Rusin', kind: 'giai-thich', minutes: 3.5, start: 0, end: 207, why: 'Ba phút đầu: test trỏ vào database dev vẫn xanh dù bạn đã xoá một ràng buộc, và vì sao test cần database riêng.' },
+        { id: 'oYYXQSgn-bA', title: 'Node.js Integration Tests with a Real Postgres Database (Testcontainers + Vitest)', source: 'Alex Rusin', kind: 'xem-them', minutes: 13.4, why: 'Trọn bài 13 phút. Video dùng Testcontainers, bạn dùng Docker Compose sẵn có, nhưng lý do giống nhau.' },
       ],
     },
     {
@@ -121,7 +123,7 @@ export const week5: Week = {
       day: 'Thứ Năm',
       lead: 'Ràng buộc trong schema là hàng rào cuối cùng, nhưng khi nó chặn, client không nên thấy lỗi 500. Mỗi lỗi của PostgreSQL có một mã 5 ký tự và tên ràng buộc. Dựa vào hai thứ đó bạn biết phải trả 409, 422 hay 503.',
       videos: [
-        { id: 'Ug8MgM6NI0c', title: 'Database Constraints vs Application Validation: Race Conditions, ON CONFLICT, Indexes (PostgreSQL)', source: 'Prateek Goel, GrowAsEngineers', why: 'Chạy trên PostgreSQL: kiểm tra trước rồi mới ghi tạo ra dữ liệu trùng, UNIQUE chặn được, và các trường lỗi mà ứng dụng nhận về như 23505 cùng tên ràng buộc.' },
+        { id: 'Ug8MgM6NI0c', title: 'Database Constraints vs Application Validation: Race Conditions, ON CONFLICT, Indexes (PostgreSQL)', source: 'Prateek Goel, GrowAsEngineers', kind: 'giai-thich', minutes: 8.2, why: 'Chạy trên PostgreSQL: kiểm tra trước rồi mới ghi tạo ra dữ liệu trùng, UNIQUE chặn được, và các trường lỗi mà ứng dụng nhận về như 23505 cùng tên ràng buộc.' },
       ],
       videoNote: 'Bảng đầy đủ các mã lỗi: <a href="https://www.postgresql.org/docs/current/errcodes-appendix.html" target="_blank" rel="noopener noreferrer">PostgreSQL Error Codes</a>.',
     },
@@ -132,8 +134,8 @@ export const week5: Week = {
       day: 'Thứ Bảy',
       lead: 'Một thao tác nghiệp vụ thường là vài câu SQL. Nếu câu thứ hai lỗi, câu thứ nhất phải được hoàn tác, nếu không dữ liệu sẽ nằm ở trạng thái nửa vời mà không ai thiết kế. Transaction gói các câu đó lại thành một.',
       videos: [
-        { id: 'GAe5oB742dw', title: 'ACID Properties in Databases With Examples', source: 'ByteByteGo', why: 'Năm phút, có hình minh hoạ cho từng chữ cái của ACID.' },
-        { id: 'wHUOeXbZCYA', title: 'What is a Database Transaction? Be ACID compliant!', source: 'Be A Better Dev', why: 'Ví dụ chuyển tiền giữa hai tài khoản: cái gì xảy ra khi không có transaction.' },
+        { id: 'GAe5oB742dw', title: 'ACID Properties in Databases With Examples', source: 'ByteByteGo', kind: 'giai-thich', minutes: 5, why: 'Năm phút, có hình minh hoạ cho từng chữ cái của ACID.' },
+        { id: 'wHUOeXbZCYA', title: 'What is a Database Transaction? Be ACID compliant!', source: 'Be A Better Dev', kind: 'giai-thich', minutes: 9.8, why: 'Ví dụ chuyển tiền giữa hai tài khoản: cái gì xảy ra khi không có transaction.' },
       ],
       videoNote: 'Muốn đi sâu: <a href="https://www.youtube.com/watch?v=pomxJOFVcQs" target="_blank" rel="noopener noreferrer">Relational Database ACID Transactions</a> của Hussein Nasser, 43 phút. Không bắt buộc.',
     },
@@ -144,8 +146,9 @@ export const week5: Week = {
       day: 'Thứ Bảy',
       lead: 'Transaction không tự chặn được hai người cùng đọc "còn thiếu 300.000" rồi cùng ghi 300.000. Ở mức mặc định của PostgreSQL, cả hai đều thành công. <code>SELECT ... FOR UPDATE</code> bắt người thứ hai đứng chờ cho tới khi người thứ nhất xong.',
       videos: [
-        { id: 'FA5XuXx0PC8', title: 'Postgres Concurrency Control: SELECT FOR UPDATE', source: 'Attila Toth', why: 'FOR UPDATE hoạt động thế nào, dùng ra sao, và khi nào không nên dùng.' },
-        { id: 'I8IlO0hCSgY', title: 'Pessimistic concurrency control vs Optimistic concurrency control in Database Systems Explained', source: 'Hussein Nasser', why: 'Hai cách chống ghi đè: khoá trước, hoặc ghi rồi kiểm tra. Hiểu được sẽ trả lời tốt câu hỏi phỏng vấn về race condition.' },
+        { id: 'FA5XuXx0PC8', title: 'Postgres Concurrency Control: SELECT FOR UPDATE', source: 'Attila Toth', kind: 'giai-thich', minutes: 8.9, why: 'FOR UPDATE hoạt động thế nào, dùng ra sao, và khi nào không nên dùng.' },
+        { id: 'I8IlO0hCSgY', title: 'Pessimistic concurrency control vs Optimistic concurrency control in Database Systems Explained', source: 'Hussein Nasser', kind: 'giai-thich', minutes: 3.8, start: 330, end: 560, why: 'Đoạn khoá trước rồi mới sửa (pessimistic), đúng cách FOR UPDATE bạn dùng tuần này.' },
+        { id: 'I8IlO0hCSgY', title: 'Pessimistic concurrency control vs Optimistic concurrency control in Database Systems Explained', source: 'Hussein Nasser', kind: 'giai-thich', minutes: 6.7, start: 560, end: 961, why: 'Đoạn ghi rồi kiểm tra (optimistic): so cột phiên bản lúc UPDATE. Hiểu cả hai cách là trả lời tốt câu hỏi phỏng vấn về race condition.' },
       ],
     },
     {
@@ -155,8 +158,9 @@ export const week5: Week = {
       day: 'Thứ Bảy',
       lead: 'Đây là endpoint quan trọng nhất của hocphi: ghi nhận phụ huynh đã đóng tiền. Nó phải không bao giờ ghi quá số tiền hoá đơn, không bao giờ ghi một lần đóng thành hai, và không bao giờ cho giáo viên này ghi vào hoá đơn của giáo viên khác.',
       videos: [
-        { id: '27Uj6BeIDV0', title: 'Next.js 15 Tutorial - 35 - Route Handlers', source: 'Codevolution', why: 'Sáu phút về file route.ts và các hàm GET, POST. Phần này Next.js 16 vẫn giống, chỉ khác params là Promise.' },
-        { id: 'm6DtqSb1BDM', title: 'Build a robust Payments service using Idempotency Keys', source: 'Arpit Bhayani', why: 'Vì sao dịch vụ thanh toán cần idempotency key, và cách làm với một bảng có ràng buộc UNIQUE.' },
+        { id: '27Uj6BeIDV0', title: 'Next.js 15 Tutorial - 35 - Route Handlers', source: 'Codevolution', kind: 'giai-thich', minutes: 5.8, why: 'Sáu phút về file route.ts và các hàm GET, POST. Phần này Next.js 16 vẫn giống, chỉ khác params là Promise.' },
+        { id: 'm6DtqSb1BDM', title: 'Build a robust Payments service using Idempotency Keys', source: 'Arpit Bhayani', kind: 'giai-thich', minutes: 7.1, start: 246, end: 673, why: 'Đoạn vì sao một khoản thanh toán bị gửi hai lần, và hai cách chống ghi trùng bằng idempotency key.' },
+        { id: 'm6DtqSb1BDM', title: 'Build a robust Payments service using Idempotency Keys', source: 'Arpit Bhayani', kind: 'xem-them', minutes: 16.6, why: 'Vì sao dịch vụ thanh toán cần idempotency key, và cách làm với một bảng có ràng buộc UNIQUE.' },
       ],
       videoNote: 'Tài liệu đúng phiên bản nằm trong <code>node_modules/next/dist/docs/01-app/01-getting-started/15-route-handlers.md</code> của repo hocphi.',
     },

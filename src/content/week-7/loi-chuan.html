@@ -1,0 +1,158 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>RFC 9457</strong> chuẩn hoá phần thân của một lỗi HTTP: Content-Type là <code>application/problem+json</code>, có năm trường ai cũng hiểu (<code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code>, <code>instance</code>), và bạn được thêm trường riêng như <code>code</code> hay <code>remaining</code>.</p>
+<p>Hình dung biên bản sự cố ở các nhà máy. Mỗi nơi có thể ghi thêm chi tiết riêng, nhưng ô "loại sự cố", "mức độ", "mô tả" luôn ở cùng một chỗ. Người từ nhà máy khác cầm lên vẫn đọc được ngay.</p>
+</div>
+
+<h2>Vì sao cần một chuẩn cho lỗi</h2>
+<p>Đây là lỗi của ba API khác nhau cho cùng một chuyện, dữ liệu không hợp lệ:</p>
+<pre><code>{ "error": { "code": "VALIDATION", "message": "Dữ liệu không hợp lệ" } }   // hocphi tuần 5
+{ "errors": [{ "msg": "amount must be positive", "param": "amount" }] }     // một API khác
+{ "message": "Validation failed", "statusCode": 422 }                         // một API nữa</code></pre>
+<p>Client gọi cả ba phải viết ba đoạn đọc lỗi. Thư viện chung không thể hiện lỗi giúp bạn, và công cụ log không biết lấy câu mô tả ở trường nào. Chuẩn chung giải quyết đúng chỗ đó: phần chung giống nhau ở mọi API, phần riêng vẫn thêm được.</p>
+<p>Định dạng <code>{ error: { code, message } }</code> của hocphi không sai. Chỉ là nó là của riêng bạn. Đổi sang chuẩn bây giờ, khi client duy nhất là chính test của bạn, rẻ hơn rất nhiều so với sau này.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt><code>application/problem+json</code></dt><dd>Content-Type của lỗi theo RFC 9457. Nhìn header là biết body là một lỗi theo chuẩn, chưa cần đọc.</dd>
+<dt><code>type</code></dt><dd>Một URI định danh loại lỗi, như <code>https://hocphi.example/errors/overpayment</code>. Client so sánh nó để biết lỗi gì. Bỏ trống thì mặc định là <code>about:blank</code>, nghĩa là "không có gì ngoài status code".</dd>
+<dt><code>title</code></dt><dd>Tên ngắn của loại lỗi, giống nhau mỗi lần gặp lỗi đó: "Số tiền vượt số còn thiếu".</dd>
+<dt><code>detail</code></dt><dd>Giải thích cho đúng lần này: "Hoá đơn 42 chỉ còn thiếu 700.000 đ".</dd>
+<dt><code>status</code></dt><dd>Lặp lại status code trong body, để lỗi vẫn đủ nghĩa khi bị chép vào log mà mất header.</dd>
+<dt><code>instance</code></dt><dd>URI của chính lần lỗi này, thường là đường dẫn của request. Có ích khi người dùng gửi ảnh chụp lỗi cho bạn.</dd>
+<dt>Extension member</dt><dd>Trường riêng bạn thêm vào, như <code>code</code>, <code>remaining</code>, <code>errors</code>. Client không hiểu thì bỏ qua.</dd>
+</dl>
+
+<h2>Một lỗi theo chuẩn trông thế nào</h2>
+<pre><code>HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://hocphi.example/errors/overpayment",
+  "title": "Số tiền vượt số còn thiếu",
+  "status": 409,
+  "detail": "Hoá đơn 42 chỉ còn thiếu 700.000 đ.",
+  "instance": "/api/invoices/42/payments",
+  "code": "OVERPAYMENT",
+  "remaining": 700000
+}</code></pre>
+<p>Và lỗi dữ liệu không hợp lệ, với danh sách trường lỗi theo đúng ví dụ trong RFC: mỗi lỗi có <code>detail</code> và <code>pointer</code> chỉ tới chỗ sai trong body.</p>
+<pre><code>HTTP/1.1 422 Unprocessable Content
+Content-Type: application/problem+json
+
+{
+  "type": "https://hocphi.example/errors/validation",
+  "title": "Dữ liệu không hợp lệ",
+  "status": 422,
+  "code": "VALIDATION",
+  "errors": [
+    { "pointer": "#/amount", "detail": "Số tiền phải lớn hơn 0" }
+  ]
+}</code></pre>
+<p><code>hocphi.example</code> là tên miền dành riêng cho ví dụ, đổi thành tên miền của bạn. URI trong <code>type</code> không bắt buộc mở được, nhưng nếu nó dẫn tới một trang giải thích lỗi thì càng tốt.</p>
+
+<h2>Làm thử: viết lại src/lib/http.ts</h2>
+<pre><code>// src/lib/http.ts
+import type { z } from 'zod';
+
+const TYPES = {
+  VALIDATION:             { status: 422, title: 'Dữ liệu không hợp lệ' },
+  INVALID_JSON:           { status: 400, title: 'Body không phải JSON hợp lệ' },
+  UNSUPPORTED_MEDIA_TYPE: { status: 415, title: 'Chỉ nhận application/json' },
+  NOT_FOUND:              { status: 404, title: 'Không tìm thấy' },
+  OVERPAYMENT:            { status: 409, title: 'Số tiền vượt số còn thiếu' },
+  INVOICE_BUSY:           { status: 409, title: 'Hoá đơn đang được cập nhật' },
+  INTERNAL:               { status: 500, title: 'Lỗi phía server' },
+} as const;
+export type ProblemCode = keyof typeof TYPES;
+
+const BASE = 'https://hocphi.example/errors/';
+
+export function problem(code: ProblemCode, detail?: string, extra: Record&lt;string, unknown&gt; = {}, instance?: string) {
+  const { status, title } = TYPES[code];
+  const body = {
+    type: BASE + code.toLowerCase().replaceAll('_', '-'),
+    title,
+    status,
+    ...(detail &amp;&amp; { detail }),
+    ...(instance &amp;&amp; { instance }),
+    code,
+    ...extra,
+  };
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  });
+}
+
+/** Lỗi của zod thành danh sách { pointer, detail } như ví dụ trong RFC 9457. */
+export function validationProblem(error: z.ZodError, instance?: string) {
+  const errors = error.issues.map((i) =&gt; ({ pointer: '#/' + i.path.join('/'), detail: i.message }));
+  return problem('VALIDATION', undefined, { errors }, instance);
+}
+
+/** Đọc body JSON, trả sẵn lỗi 415 hoặc 400 nếu không được. */
+export async function readJson(request: Request): Promise&lt;{ ok: true; value: unknown } | { ok: false; response: Response }&gt; {
+  const type = request.headers.get('content-type') ?? '';
+  if (!type.startsWith('application/json')) return { ok: false, response: problem('UNSUPPORTED_MEDIA_TYPE') };
+  try {
+    return { ok: true, value: await request.json() };
+  } catch {
+    return { ok: false, response: problem('INVALID_JSON') };
+  }
+}</code></pre>
+<p>So với tuần 5, chữ ký của <code>problem</code> đổi: status không còn là tham số mà suy ra từ <code>code</code>. Một mã lỗi luôn đi với một status, nên không ai viết nhầm được <code>problem(500, 'NOT_FOUND')</code>. TypeScript báo đỏ ở mọi chỗ gọi cũ, và bạn sửa từng chỗ.</p>
+<p>Với tham số trên URL như <code>?month=</code>, <code>pointer</code> không hợp lý vì đó không phải body. hocphi tự đặt quy ước dùng <code>{ "parameter": "month", "detail": "..." }</code> cho trường hợp này. Đó là extension của riêng bạn, nên ghi lại trong <code>docs/api.md</code>.</p>
+
+<h2>Lỗi 500 cũng phải theo chuẩn</h2>
+<p>Khi route ném lỗi mà không ai bắt, Next.js tự trả 500 theo kiểu của nó, không phải problem+json. Bọc mỗi route một lớp:</p>
+<pre><code>// src/lib/http.ts (thêm)
+type Handler&lt;C&gt; = (request: Request, ctx: C) =&gt; Promise&lt;Response&gt;;
+
+export function withProblems&lt;C&gt;(handler: Handler&lt;C&gt;): Handler&lt;C&gt; {
+  return async (request, ctx) =&gt; {
+    try {
+      return await handler(request, ctx);
+    } catch (err) {
+      const id = crypto.randomUUID();
+      console.error(`[${id}]`, err);   // stack trace chỉ nằm trong log
+      return problem('INTERNAL', `Mã lỗi ${id}, gửi mã này cho người hỗ trợ.`);
+    }
+  };
+}
+
+// src/app/api/payments/[id]/route.ts
+export const DELETE = withProblems(async (_request: Request, ctx: RouteContext&lt;'/api/payments/[id]'&gt;) =&gt; { ... });</code></pre>
+<p>Người dùng thấy một mã ngắn. Bạn tìm mã đó trong log là ra stack trace, mà người ngoài không bao giờ thấy được đường dẫn file hay câu SQL của bạn.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Trả lỗi với Content-Type application/json là được rồi."</span><span class="fix">Chuẩn yêu cầu application/problem+json. Client và thư viện nhìn header đó để biết body là lỗi theo chuẩn. Kiểm nó trong test.</span></p>
+  <p><span class="wrong">"Để client đọc title để biết lỗi gì."</span><span class="fix">title là chữ cho người đọc, có thể đổi lời hay dịch sang tiếng khác. Client so type hoặc code, vì hai trường này không bao giờ đổi.</span></p>
+  <p><span class="wrong">"Đưa err.message và stack vào detail cho dễ sửa lỗi."</span><span class="fix">Lỗi 500 lộ ra đường dẫn file, câu SQL, đôi khi cả dữ liệu. Ghi chúng vào log kèm một mã, chỉ trả mã đó cho người dùng.</span></p>
+  <p><span class="wrong">"Đổi sang chuẩn mới thì bỏ trường code đi."</span><span class="fix">Giữ code như một extension. Test và client đang đọc code vẫn chạy, và code ngắn gọn hơn để so sánh trong switch.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Trường nào client nên dùng trong <code>if</code> để xử lý riêng lỗi đóng vượt?</summary><div><p><code>type</code> hoặc extension <code>code</code>. Không dùng <code>title</code> hay <code>detail</code>, vì đó là chữ cho người đọc và có thể đổi.</p></div></details>
+<details><summary><code>title</code> và <code>detail</code> khác nhau thế nào?</summary><div><p><code>title</code> giống nhau mỗi lần gặp loại lỗi đó. <code>detail</code> nói riêng về lần này, có số liệu cụ thể như số tiền còn thiếu.</p></div></details>
+<details><summary>Vì sao test kiểm cả header Content-Type của lỗi?</summary><div><p>Vì đó là thứ dễ sai nhất khi một route lỡ trả lỗi bằng <code>Response.json</code> thay vì <code>problem</code>. Body có thể trông y hệt, chỉ header khác.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>API của bạn trả lỗi theo định dạng nào? Vì sao?</summary><div><p>Theo RFC 9457, Problem Details: Content-Type <code>application/problem+json</code>, các trường <code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code>, <code>instance</code>, cộng các trường riêng như mã lỗi và danh sách trường không hợp lệ. Tôi chọn chuẩn này vì client và công cụ đã biết sẵn cách đọc nó, và nó vẫn cho tôi thêm thông tin riêng. Client so <code>type</code> hoặc mã lỗi chứ không so câu chữ.</p></div></details>
+  <details><summary>Bạn xử lý lỗi không mong đợi trong API thế nào?</summary><div><p>Mỗi route được bọc một lớp bắt mọi lỗi chưa xử lý. Lớp đó ghi stack trace vào log kèm một mã ngẫu nhiên, và trả cho client lỗi 500 theo cùng định dạng problem+json, chỉ có mã đó trong <code>detail</code>. Người dùng gửi mã cho tôi, tôi tìm trong log. Không có chi tiết nội bộ nào ra ngoài.</p></div></details>
+  <details><summary>Đổi định dạng lỗi khi đã có client đang dùng thì sao?</summary><div><p>Nếu client là của chính mình, tôi đổi cả hai bên trong cùng một lần phát hành và giữ trường mã lỗi cũ như một extension để chỗ nào sót vẫn chạy. Nếu có client bên ngoài, đây là thay đổi phá vỡ, nên phải ra phiên bản mới hoặc cho client chọn định dạng qua header <code>Accept</code>, và báo trước thời điểm bỏ định dạng cũ.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Lỗi trả Content-Type application/problem+json, với type, title, status, detail, instance và các trường riêng của bạn.</li>
+<li>Client so type hoặc code. title và detail là chữ cho người đọc.</li>
+<li>Lỗi 500 cũng theo chuẩn: stack trace vào log kèm một mã, người dùng chỉ thấy mã đó.</li>
+</ol>
+</div>

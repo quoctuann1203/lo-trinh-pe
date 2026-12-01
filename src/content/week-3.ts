@@ -77,8 +77,8 @@ export const week3: Week = {
       day: 'Thứ Ba',
       lead: 'Cơ sở dữ liệu quan hệ lưu dữ liệu thành các bảng có cột và kiểu rõ ràng, và tự bảo vệ dữ liệu bằng ràng buộc. PostgreSQL là chương trình server: ứng dụng của bạn gửi câu lệnh SQL qua mạng, nó chạy rồi trả kết quả.',
       videos: [
-        { id: 'n2Fluyr3lbc', title: 'PostgreSQL in 100 Seconds', source: 'Fireship', why: 'Khởi động nhanh: Postgres là gì và vì sao nó được dùng nhiều đến vậy.' },
-        { id: 'xw5BennCNiM', title: 'Run Postgres in a Docker Container in 4 Minutes', source: 'Code Bear', why: 'Chạy Postgres trong container và kết nối vào. Bài đọc bên dưới dùng Docker Compose cho gọn hơn.' },
+        { id: 'n2Fluyr3lbc', title: 'PostgreSQL in 100 Seconds', source: 'Fireship', kind: 'giai-thich', minutes: 2.6, why: 'Khởi động nhanh: Postgres là gì và vì sao nó được dùng nhiều đến vậy.' },
+        { id: 'xw5BennCNiM', title: 'Run Postgres in a Docker Container in 4 Minutes', source: 'Code Bear', kind: 'giai-thich', minutes: 4.7, why: 'Chạy Postgres trong container và kết nối vào. Bài đọc bên dưới dùng Docker Compose cho gọn hơn.' },
       ],
     },
     {
@@ -88,9 +88,11 @@ export const week3: Week = {
       day: 'Thứ Ba',
       lead: 'Một câu <code>SELECT</code> mô tả kết quả bạn muốn, không mô tả cách lấy. Database tự chọn cách chạy. Nắm thứ tự các mệnh đề được xử lý và cách <code>NULL</code> hoạt động là tránh được phần lớn lỗi SQL của người mới.',
       videos: [
-        { id: 'zsjvFFKOm3c', title: 'SQL Explained in 100 Seconds', source: 'Fireship', why: 'Toàn cảnh SQL trong chưa tới hai phút.' },
-        { id: 'TDKoTItCVMU', title: 'SQL SELECT Queries (Visually Explained) for Beginners', source: 'Data with Baraa, SQL Course #4', why: 'Từng mệnh đề của SELECT kèm hình minh hoạ dòng nào bị lọc, dòng nào giữ lại.' },
-        { id: 'cMUJFau5Wvg', title: 'SQL WHERE Conditions (Visually Explained)', source: 'Data with Baraa, SQL Course #7', why: 'AND, OR, NOT, LIKE, BETWEEN, IN. Xem khi làm bài luyện 12 câu.' },
+        { id: 'zsjvFFKOm3c', title: 'SQL Explained in 100 Seconds', source: 'Fireship', kind: 'giai-thich', minutes: 2.4, why: 'Toàn cảnh SQL trong chưa tới hai phút.' },
+        { id: 'TDKoTItCVMU', title: 'SQL SELECT Queries (Visually Explained) for Beginners', source: 'Data with Baraa, SQL Course #4', kind: 'giai-thich', minutes: 6.1, start: 608, end: 972, why: 'Đoạn WHERE, có hình minh hoạ dòng nào bị lọc, dòng nào giữ lại.' },
+        { id: 'TDKoTItCVMU', title: 'SQL SELECT Queries (Visually Explained) for Beginners', source: 'Data with Baraa, SQL Course #4', kind: 'giai-thich', minutes: 8.9, start: 972, end: 1507, why: 'Đoạn ORDER BY: sắp xếp tăng, giảm, và theo nhiều cột.' },
+        { id: 'cMUJFau5Wvg', title: 'SQL WHERE Conditions (Visually Explained)', source: 'Data with Baraa, SQL Course #7', kind: 'xem-them', minutes: 40.6, why: 'AND, OR, NOT, LIKE, BETWEEN, IN. Xem khi làm bài luyện 12 câu.' },
+        { id: 'TDKoTItCVMU', title: 'SQL SELECT Queries (Visually Explained) for Beginners', source: 'Data with Baraa, SQL Course #4', kind: 'xem-them', minutes: 54.8, why: 'Trọn bài 55 phút về mọi mệnh đề của SELECT, và thứ tự database thật sự chạy chúng.' },
       ],
       videoNote: 'Video của Data with Baraa dùng SQL Server, nên có vài chỗ khác PostgreSQL: lấy N dòng đầu ở Postgres viết <code>LIMIT N</code> chứ không phải <code>TOP N</code>, và chuỗi luôn đặt trong nháy đơn <code>\'...\'</code>.',
     },
@@ -101,7 +103,10 @@ export const week3: Week = {
       day: 'Thứ Ba',
       lead: 'Ba lệnh ghi dữ liệu đều đơn giản. Cái khó là chúng không có nút hoàn tác: một <code>UPDATE</code> quên <code>WHERE</code> sửa mọi dòng trong bảng. Vì vậy hãy tập thói quen chạy thử trong transaction và xem trước dòng bị ảnh hưởng.',
       videos: [
-        { id: 'ku3vMAP0h0s', title: 'SQL DML Commands (Visually Explained)', source: 'Data with Baraa, SQL Course #6', why: 'INSERT, UPDATE, DELETE có hình minh hoạ dòng nào bị thay đổi.' },
+        { id: 'ku3vMAP0h0s', title: 'SQL DML Commands (Visually Explained)', source: 'Data with Baraa, SQL Course #6', kind: 'giai-thich', minutes: 5.4, start: 0, end: 321, why: 'Đoạn INSERT INTO, có hình minh hoạ dòng mới vào bảng thế nào.' },
+        { id: 'ku3vMAP0h0s', title: 'SQL DML Commands (Visually Explained)', source: 'Data with Baraa, SQL Course #6', kind: 'giai-thich', minutes: 6.6, start: 827, end: 1222, why: 'Đoạn UPDATE, và vì sao quên WHERE là sửa cả bảng.' },
+        { id: 'ku3vMAP0h0s', title: 'SQL DML Commands (Visually Explained)', source: 'Data with Baraa, SQL Course #6', kind: 'giai-thich', minutes: 2.3, start: 1222, end: 1360, why: 'Đoạn DELETE.' },
+        { id: 'ku3vMAP0h0s', title: 'SQL DML Commands (Visually Explained)', source: 'Data with Baraa, SQL Course #6', kind: 'xem-them', minutes: 25.1, why: 'Trọn bài 25 phút, có thêm INSERT INTO SELECT và TRUNCATE.' },
       ],
       videoNote: '<code>RETURNING</code> là cú pháp của PostgreSQL, video không nhắc tới. Phần đọc bên dưới giải thích.',
     },
@@ -112,8 +117,10 @@ export const week3: Week = {
       day: 'Thứ Năm',
       lead: 'Code ứng dụng có thể có lỗi, có thể bị bỏ qua, và sẽ được viết lại nhiều lần. Ràng buộc trong database thì luôn chạy, với mọi đường ghi dữ liệu. Đó là hàng rào cuối cùng giữ dữ liệu đúng.',
       videos: [
-        { id: 'GIybgVK5eBs', title: 'Stop Corrupting Your Data: Master SQL Constraints', source: 'Dinesh Guduru', why: 'Từng loại ràng buộc và lỗi dữ liệu mà nó chặn.' },
-        { id: 'D4VtNC3vQUs', title: 'Add users table with unique & foreign key constraints in PostgreSQL', source: 'Tech School, Backend #15', why: 'Ví dụ thật trên PostgreSQL: thêm UNIQUE và khoá ngoại vào schema đang chạy. Phần code ứng dụng trong video viết bằng Go, chỉ cần xem phần SQL.' },
+        { id: '-8bYtApJNos', title: 'Constraints in SQL', source: 'Neso Academy', kind: 'giai-thich', minutes: 7.4, why: 'Bảy phút đi qua từng loại ràng buộc: NOT NULL, UNIQUE, PRIMARY KEY, FOREIGN KEY, CHECK, DEFAULT.' },
+        { id: '5kiMg7GXAsY', title: 'What is a Foreign Key Constraint? Understanding Primary & Foreign Keys', source: 'CockroachDB', kind: 'giai-thich', minutes: 3.9, why: 'Bốn phút về khoá ngoại: nó chặn một dòng trỏ tới thứ không tồn tại thế nào. CockroachDB dùng cùng cú pháp với PostgreSQL.' },
+        { id: 'GIybgVK5eBs', title: 'Stop Corrupting Your Data: Master SQL Constraints', source: 'Dinesh Guduru', kind: 'xem-them', minutes: 34.9, why: 'Từng loại ràng buộc và lỗi dữ liệu mà nó chặn.' },
+        { id: 'D4VtNC3vQUs', title: 'Add users table with unique & foreign key constraints in PostgreSQL', source: 'Tech School, Backend #15', kind: 'xem-them', minutes: 14.1, why: 'Ví dụ thật trên PostgreSQL: thêm UNIQUE và khoá ngoại vào schema đang chạy. Phần code ứng dụng trong video viết bằng Go, chỉ cần xem phần SQL.' },
       ],
     },
     {
@@ -123,8 +130,10 @@ export const week3: Week = {
       day: 'Thứ Năm',
       lead: 'Dữ liệu được tách ra nhiều bảng để mỗi sự thật chỉ nằm ở một chỗ. <code>JOIN</code> ghép chúng lại lúc đọc: với mỗi dòng bên trái, tìm các dòng bên phải thoả điều kiện <code>ON</code>.',
       videos: [
-        { id: 'aY7z4HcHm5M', title: 'SQL Joins Basics (Visually Explained)', source: 'Data with Baraa, SQL Course #8', why: 'INNER, LEFT, RIGHT, FULL bằng hình. Xem trước tiên.' },
-        { id: 'Of2Z6hL0ETE', title: 'Advanced SQL Joins (Visually Explained)', source: 'Data with Baraa, SQL Course #9', why: 'Anti join: tìm dòng không có cặp, đúng dạng câu "học sinh nào chưa có hoá đơn". Xem sau khi đã làm 3 câu JOIN đầu.' },
+        { id: 'G3lJAxg1cy8', title: 'Learn MySQL joins in 5 minutes!', source: 'Bro Code', kind: 'giai-thich', minutes: 5.1, why: 'Năm phút về INNER, LEFT và RIGHT JOIN. Video dùng MySQL, nhưng JOIN viết y hệt trong PostgreSQL.' },
+        { id: 'Of2Z6hL0ETE', title: 'Advanced SQL Joins (Visually Explained)', source: 'Data with Baraa, SQL Course #9', kind: 'giai-thich', minutes: 4.1, start: 0, end: 247, why: 'Đoạn left anti join: tìm dòng không có cặp, đúng dạng câu "học sinh nào chưa có hoá đơn". Xem sau khi đã làm 3 câu JOIN đầu.' },
+        { id: 'aY7z4HcHm5M', title: 'SQL Joins Basics (Visually Explained)', source: 'Data with Baraa, SQL Course #8', kind: 'xem-them', minutes: 40.3, why: 'Trọn bài 40 phút về INNER, LEFT, RIGHT, FULL bằng hình, chậm và kỹ.' },
+        { id: 'Of2Z6hL0ETE', title: 'Advanced SQL Joins (Visually Explained)', source: 'Data with Baraa, SQL Course #9', kind: 'xem-them', minutes: 19.3, why: 'Trọn bài 19 phút: các loại anti join và CROSS JOIN.' },
       ],
     },
     {
@@ -134,8 +143,9 @@ export const week3: Week = {
       day: 'Thứ Năm',
       lead: '<code>GROUP BY</code> gom các dòng có cùng giá trị thành một nhóm, rồi hàm tổng hợp như <code>COUNT</code>, <code>SUM</code> biến mỗi nhóm thành một dòng. <code>WHERE</code> lọc dòng trước khi gom, <code>HAVING</code> lọc nhóm sau khi gom.',
       videos: [
-        { id: '098hXV0q9ps', title: 'SQL GROUP BY, HAVING and aggregate functions', source: 'Learn with video tutorials', why: 'COUNT, SUM, AVG, MIN, MAX, GROUP BY và HAVING, đi từng bước.' },
-        { id: 'nNrgRVIzeHg', title: 'Advanced Aggregate Functions in SQL (GROUP BY, HAVING vs. WHERE)', source: 'Becoming a Data Scientist', why: 'Tập trung vào chỗ hay nhầm nhất: khi nào dùng WHERE, khi nào dùng HAVING.' },
+        { id: 'TDKoTItCVMU', title: 'SQL SELECT Queries (Visually Explained) for Beginners', source: 'Data with Baraa, SQL Course #4', kind: 'giai-thich', minutes: 8.3, start: 1507, end: 2004, why: 'Đoạn GROUP BY trong bài SELECT của Data with Baraa: các dòng được gom thành nhóm thế nào, có hình minh hoạ.' },
+        { id: 'nNrgRVIzeHg', title: 'Advanced Aggregate Functions in SQL (GROUP BY, HAVING vs. WHERE)', source: 'Becoming a Data Scientist', kind: 'giai-thich', minutes: 6, why: 'Tập trung vào chỗ hay nhầm nhất: khi nào dùng WHERE, khi nào dùng HAVING.' },
+        { id: '098hXV0q9ps', title: 'SQL GROUP BY, HAVING and aggregate functions', source: 'Learn with video tutorials', kind: 'xem-them', minutes: 13.7, why: 'COUNT, SUM, AVG, MIN, MAX, GROUP BY và HAVING, đi từng bước.' },
       ],
     },
     {
@@ -145,7 +155,8 @@ export const week3: Week = {
       day: 'Thứ Bảy',
       lead: 'Thiết kế schema bắt đầu từ câu hỏi, không phải từ bảng. Viết ra những câu giáo viên cần trả lời mỗi tháng, rồi chọn bảng và cột sao cho mỗi câu thành một truy vấn đơn giản.',
       videos: [
-        { id: 'qw--VYLpxG4', title: 'Learn PostgreSQL Tutorial - Full Course for Beginners', source: 'freeCodeCamp.org', why: 'Khoá dài, không cần xem hết. Dùng như sách tra cứu: khi bí ở phần nào, tìm chương đó trong mô tả video.' },
+        { id: '0UCosrhH9uY', title: 'SQL generate_series Explained: Calendar Tables, Filling Missing Dates, Gaps and Number Tables', source: 'Prateek Goel, GrowAsEngineers', kind: 'giai-thich', minutes: 9.2, why: 'Chín phút về generate_series trên PostgreSQL: sinh dãy số, dãy ngày, lấp các tháng không có dữ liệu. Bạn dùng nó để sinh dữ liệu học phí.' },
+        { id: 'qw--VYLpxG4', title: 'Learn PostgreSQL Tutorial - Full Course for Beginners', source: 'freeCodeCamp.org', kind: 'xem-them', minutes: 259.6, why: 'Khoá dài, không cần xem hết. Dùng như sách tra cứu: khi bí ở phần nào, tìm chương đó trong mô tả video.' },
       ],
       videoNote: 'Tài liệu chính thức nên mở sẵn: <a href="https://www.postgresql.org/docs/current/tutorial.html" target="_blank" rel="noopener noreferrer">PostgreSQL Tutorial</a> và <a href="https://www.postgresql.org/docs/current/functions-srf.html" target="_blank" rel="noopener noreferrer">generate_series</a>.',
     },
@@ -156,8 +167,9 @@ export const week3: Week = {
       day: 'Thứ Bảy',
       lead: 'Index giống mục lục cuối sách: thay vì lật từng trang, bạn tra mục lục rồi nhảy thẳng tới trang cần. Nó làm đọc nhanh hơn, đổi lại mỗi lần ghi phải cập nhật thêm mục lục. <code>EXPLAIN ANALYZE</code> cho bạn biết database thực sự đã chạy truy vấn thế nào.',
       videos: [
-        { id: '-qNSXK7s7_w', title: 'Database Indexing Explained (with PostgreSQL)', source: 'Hussein Nasser', why: 'Tạo bảng lớn, chạy EXPLAIN ANALYZE, thêm index rồi so sánh. Đúng bài bạn làm hôm Thứ Bảy.' },
-        { id: 'HubezKbFL7E', title: 'Things every developer absolutely, positively needs to know about database indexing', source: 'Kai Sassnowski, Laracon EU', why: 'Index nhiều cột, thứ tự cột, và vì sao có index mà database vẫn không dùng. Xem khi đã nắm phần cơ bản.' },
+        { id: 'BIlFTFrEFOI', title: 'SQL indexing best practices | How to make your database FASTER!', source: 'CockroachDB', kind: 'giai-thich', minutes: 4.1, why: 'Bốn phút: index giúp database tìm dòng mà không phải đọc cả bảng, và khi nào nên tạo nó.' },
+        { id: '-qNSXK7s7_w', title: 'Database Indexing Explained (with PostgreSQL)', source: 'Hussein Nasser', kind: 'xem-them', minutes: 18.3, why: 'Tạo bảng lớn, chạy EXPLAIN ANALYZE, thêm index rồi so sánh. Đúng bài bạn làm hôm Thứ Bảy.' },
+        { id: 'HubezKbFL7E', title: 'Things every developer absolutely, positively needs to know about database indexing', source: 'Kai Sassnowski, Laracon EU', kind: 'xem-them', minutes: 41.8, why: 'Index nhiều cột, thứ tự cột, và vì sao có index mà database vẫn không dùng. Xem khi đã nắm phần cơ bản.' },
       ],
     },
   ],

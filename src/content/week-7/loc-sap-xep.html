@@ -1,0 +1,144 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Lọc và sắp xếp đi qua query string: <code>?month=2026-12-01&amp;status=unpaid,partial&amp;sort=-remaining</code>. Mọi tham số đi qua zod. Tên cột sắp xếp lấy từ một <strong>danh sách cho phép</strong> trong code, vì tên cột không đi qua tham số SQL được. Cursor mang theo giá trị của cột đang sắp xếp, để phân trang vẫn đúng.</p>
+<p>Hình dung thực đơn ở quán. Khách được chọn món trong thực đơn, ít đường hay nhiều đá. Khách không được tự viết công thức rồi đưa vào bếp. Danh sách cho phép chính là thực đơn.</p>
+</div>
+
+<h2>Vì sao không cho client sắp xếp theo bất kỳ cột nào</h2>
+<p>Tuần 5 bạn đã thấy <code>ORDER BY $1</code> không chạy: tham số chỉ thay được giá trị, không thay được tên cột. Cách "chữa" nhanh là ghép chuỗi:</p>
+<pre><code>const sql = `SELECT ... ORDER BY ${request.nextUrl.searchParams.get('sort')}`;</code></pre>
+<p>Đó lại là SQL injection. <code>?sort=(SELECT password FROM users LIMIT 1)</code> có thể không làm hỏng câu SQL, và lỗi trả về có khi còn lộ dữ liệu. Ngay cả khi không ai tấn công, sắp xếp theo một cột không có index trên bảng lớn cũng đủ làm chậm cả database. Cột nào được sắp xếp là quyết định của bạn, không phải của client.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Query string</dt><dd>Phần sau dấu <code>?</code> của URL. Dùng để lọc và sắp xếp collection, không để chọn tài nguyên.</dd>
+<dt>Danh sách cho phép (allowlist)</dt><dd>Bảng cố định trong code ánh xạ tên client gửi, như <code>remaining</code>, sang đoạn SQL thật. Tên nào không có trong bảng thì trả 422.</dd>
+<dt>Quy ước dấu trừ</dt><dd><code>sort=amount</code> là tăng dần, <code>sort=-amount</code> là giảm dần. Ngắn, phổ biến, và không cần thêm tham số <code>order</code>.</dd>
+<dt>Giá trị nhiều lựa chọn</dt><dd><code>status=unpaid,partial</code>: một tham số, các giá trị nối bằng dấu phẩy. Cách khác là lặp tham số <code>status=unpaid&amp;status=partial</code>. Chọn một và ghi vào tài liệu.</dd>
+<dt>Cột tính toán</dt><dd>Cột không lưu trong bảng mà tính ra trong câu SQL, như <code>remaining = amount - paid</code>. Lọc và sắp xếp được, nhưng không có index nào giúp.</dd>
+</dl>
+
+<h2>Thiết kế tham số cho GET /api/invoices</h2>
+<div class="tbl"><table>
+<thead><tr><th>Tham số</th><th>Giá trị</th><th>Mặc định</th></tr></thead>
+<tbody>
+<tr><td><code>month</code></td><td>Ngày mùng 1, như <code>2026-12-01</code></td><td>Mọi tháng</td></tr>
+<tr><td><code>status</code></td><td><code>unpaid</code>, <code>partial</code>, <code>paid</code>, nối bằng dấu phẩy</td><td>Mọi trạng thái</td></tr>
+<tr><td><code>sort</code></td><td><code>id</code>, <code>amount</code>, <code>remaining</code>, có thể thêm dấu trừ</td><td><code>-id</code>, mới nhất trước</td></tr>
+<tr><td><code>limit</code></td><td>1 tới 100</td><td>50</td></tr>
+<tr><td><code>cursor</code></td><td><code>nextCursor</code> của trang trước</td><td>Trang đầu</td></tr>
+</tbody>
+</table></div>
+<p>Tham số lạ, kể cả gõ nhầm như <code>?sotr=-amount</code>, trả 422. Bỏ qua lặng lẽ thì giáo viên thấy danh sách không sắp xếp mà không biết vì sao.</p>
+
+<h2>Làm thử: schema và câu SQL</h2>
+<pre><code>// src/app/api/invoices/route.ts
+const Status = z.enum(['unpaid', 'partial', 'paid']);
+const SORT_COLUMNS = { id: 'id', amount: 'amount', remaining: 'remaining' } as const;
+
+const Query = z.strictObject({
+  month: z.iso.date().refine((d) =&gt; d.endsWith('-01'), 'Tháng phải là ngày mùng 1').optional(),
+  status: z.string().transform((s) =&gt; s.split(',')).pipe(z.array(Status).min(1)).optional(),
+  sort: z.enum(['id', '-id', 'amount', '-amount', 'remaining', '-remaining']).default('-id'),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().optional(),
+});
+
+// Cursor mang theo cách sắp xếp, giá trị của cột đó, và id của dòng cuối
+const Cursor = z.object({ sort: z.string(), v: z.number(), id: z.number().int().positive() });</code></pre>
+<pre><code>// src/lib/db/invoices.ts
+export type ListQuery = {
+  month?: string;
+  status?: ('unpaid' | 'partial' | 'paid')[];
+  sort: string;
+  limit: number;
+  after: { v: number; id: number } | null;
+};
+
+export async function listInvoices(db: Db, teacherId: number, q: ListQuery) {
+  const desc = q.sort.startsWith('-');
+  const col = SORT_COLUMNS[q.sort.replace('-', '') as keyof typeof SORT_COLUMNS];   // chỉ lấy từ bảng cố định
+  const dir = desc ? 'DESC' : 'ASC';
+  const cmp = desc ? '&lt;' : '&gt;';
+
+  const { rows } = await db.query(
+    `WITH t AS (
+       SELECT i.id, c.name AS class_name, s.name AS student_name, i.billing_month, i.amount,
+              COALESCE(SUM(p.amount), 0)::bigint AS paid
+       FROM invoices i
+       JOIN classes  c ON c.id = i.class_id
+       JOIN students s ON s.id = i.student_id
+       LEFT JOIN payments p ON p.invoice_id = i.id
+       WHERE c.teacher_id = $1 AND ($2::date IS NULL OR i.billing_month = $2)
+       GROUP BY i.id, c.name, s.name
+     ), u AS (
+       SELECT t.*, amount - paid AS remaining,
+              CASE WHEN paid = 0 THEN 'unpaid' WHEN paid &lt; amount THEN 'partial' ELSE 'paid' END AS status
+       FROM t
+     )
+     SELECT * FROM u
+     WHERE ($3::text[] IS NULL OR status = ANY($3))
+       AND ($4::bigint IS NULL OR (${col}, id) ${cmp} ($4, $5))
+     ORDER BY ${col} ${dir}, id ${dir}
+     LIMIT $6`,
+    [teacherId, q.month ?? null, q.status ?? null, q.after?.v ?? null, q.after?.id ?? null, q.limit + 1],
+  );
+  const hasMore = rows.length &gt; q.limit;
+  const page = rows.slice(0, q.limit).map(toInvoiceSummary);
+  const last = page.at(-1);
+  return { invoices: page, next: hasMore &amp;&amp; last ? { v: last[col], id: last.id } : null };
+}</code></pre>
+<p>Đọc kỹ ba chỗ có <code>${...}</code> trong chuỗi SQL. Cả ba đều lấy từ hằng số trong code: <code>col</code> từ <code>SORT_COLUMNS</code>, <code>dir</code> và <code>cmp</code> từ một phép so sánh. Không giá trị nào client gửi lên đi vào chuỗi SQL. Mọi giá trị đi qua <code>$1</code> tới <code>$6</code>.</p>
+<p><code>toInvoiceSummary</code> giờ cần trả cả <code>remaining</code> và <code>status</code>. Nhớ rằng <code>bigint</code> về JavaScript là chuỗi nếu bạn chưa đặt type parser ở tuần 5.</p>
+<p>Ở route, kiểm cursor có đúng cách sắp xếp đang dùng không:</p>
+<pre><code>const c = query.data.cursor ? decodeCursor(query.data.cursor, Cursor) : null;
+if (query.data.cursor &amp;&amp; (!c || c.sort !== query.data.sort)) {
+  return problem('VALIDATION', 'Cursor không hợp lệ hoặc thuộc cách sắp xếp khác', {
+    errors: [{ parameter: 'cursor', detail: 'Bắt đầu lại từ trang đầu khi đổi cách sắp xếp' }],
+  });
+}</code></pre>
+<p>Không có kiểm tra này, giáo viên đổi từ <code>-id</code> sang <code>-remaining</code> giữa chừng sẽ gửi một cursor mang id vào chỗ đang chờ số tiền, và nhận về một trang vô nghĩa mà không có lỗi gì.</p>
+
+<h2>Index đi kèm</h2>
+<p>Chạy <code>EXPLAIN ANALYZE</code> cho câu mặc định với <code>month</code> và không có <code>month</code>. Hai điều bạn sẽ thấy:</p>
+<ul>
+<li><strong>Có <code>month</code></strong>: database cần tìm nhanh hoá đơn theo tháng của các lớp. Index <code>UNIQUE (class_id, student_id, billing_month)</code> có sẵn không hợp lắm, vì <code>billing_month</code> đứng cuối. Thêm một migration:
+<pre><code>-- migrate:up transaction:false
+CREATE INDEX CONCURRENTLY invoices_class_month_idx ON invoices (class_id, billing_month);
+-- migrate:down transaction:false
+DROP INDEX CONCURRENTLY invoices_class_month_idx;</code></pre></li>
+<li><strong>Sắp xếp theo <code>remaining</code></strong>: cột này tính ra sau <code>GROUP BY</code>, nên không index nào giúp. Database phải tính hết các hoá đơn khớp điều kiện lọc rồi mới sắp xếp. Với vài trăm hoá đơn một tháng, việc đó mất vài mili giây. Nếu một ngày có hàng triệu dòng, bạn sẽ lưu <code>paid</code> thành cột thật và đánh index cho nó.</li>
+</ul>
+<p>Đây là lý do danh sách cột sắp xếp nên ngắn: mỗi cột bạn cho phép là một câu bạn phải đo.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"Đã validate sort bằng regex chỉ chữ cái thì ghép vào SQL được."</span><span class="fix">Chữ cái vẫn có thể là tên một cột bạn không muốn lộ, như password_hash. Ánh xạ qua bảng cố định, không bao giờ đưa chuỗi của client vào SQL.</span></p>
+  <p><span class="wrong">"Tham số lạ thì bỏ qua cho dễ tính."</span><span class="fix">Gõ nhầm tên tham số sẽ cho ra kết quả sai mà không báo gì. Trả 422 để người gọi biết ngay.</span></p>
+  <p><span class="wrong">"Đổi cách sắp xếp vẫn dùng tiếp cursor cũ được."</span><span class="fix">Cursor mang giá trị của cột đang sắp xếp. Đổi cột thì giá trị đó vô nghĩa. Đặt tên cách sắp xếp vào cursor và từ chối khi không khớp.</span></p>
+  <p><span class="wrong">"Cho sắp xếp theo mọi cột cho linh hoạt."</span><span class="fix">Mỗi cột cho phép là một câu SQL cần index và cần đo. Bắt đầu với vài cột người dùng thật sự cần, thêm khi có lý do.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>?sort=-remaining</code> cho ra thứ tự gì? Hai hoá đơn cùng còn thiếu 500.000 thì cái nào trước?</summary><div><p>Còn thiếu nhiều nhất trước. Hai hoá đơn bằng nhau thì id lớn hơn trước, vì <code>ORDER BY remaining DESC, id DESC</code>. Cột id làm thứ tự luôn xác định.</p></div></details>
+<details><summary><code>?status=unpaid,overdue</code> trả gì?</summary><div><p>422, vì <code>overdue</code> không có trong <code>z.enum</code>. Lỗi chỉ ra đúng <code>parameter: "status"</code>.</p></div></details>
+<details><summary>Vì sao <code>(remaining, id) &lt; ($4, $5)</code> mà không phải <code>remaining &lt; $4</code>?</summary><div><p>Nhiều hoá đơn có thể cùng một số còn thiếu. Chỉ so <code>remaining</code> thì các hoá đơn cùng giá trị với dòng cuối của trang trước sẽ bị sót. So cả cặp thì chỉ bỏ qua đúng những dòng đã thấy.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Bạn cho client sắp xếp theo cột họ chọn một cách an toàn thế nào?</summary><div><p>Client gửi tên logic như <code>sort=-amount</code>. Server ánh xạ tên đó qua một bảng cố định sang biểu thức SQL, và trả 422 nếu tên không có trong bảng. Tên cột không đi qua tham số SQL được, nên đây là cách duy nhất để không có chuỗi của client nằm trong câu SQL. Bảng đó cũng là nơi tôi quyết định cột nào đáng có index.</p></div></details>
+  <details><summary>Kết hợp lọc, sắp xếp và cursor pagination thế nào cho đúng?</summary><div><p>Thứ tự luôn kết thúc bằng một cột duy nhất như id. Cursor mã hoá tên cách sắp xếp, giá trị của cột sắp xếp và id của dòng cuối. Trang sau lọc bằng so sánh theo cặp <code>(col, id) &lt; ($v, $id)</code> với cùng điều kiện lọc. Server từ chối cursor nếu cách sắp xếp đã đổi.</p></div></details>
+  <details><summary>Lọc theo một giá trị tính toán, như số tiền còn thiếu, có vấn đề gì?</summary><div><p>Không index nào giúp được, nên database phải tính cho mọi dòng khớp các điều kiện khác rồi mới lọc và sắp xếp. Ở quy mô nhỏ thì ổn. Khi bảng lớn, tôi lưu giá trị đó thành cột thật, cập nhật trong cùng transaction với khoản đóng, rồi đánh index.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Tham số lọc và sắp xếp đi qua zod, dùng strictObject, và tham số lạ trả 422.</li>
+<li>Tên cột sắp xếp chỉ lấy từ bảng cố định trong code. Giá trị đi qua $1, $2.</li>
+<li>Cursor mang cách sắp xếp, giá trị cột và id. Mỗi cách sắp xếp cho phép là một câu cần đo bằng EXPLAIN.</li>
+</ol>
+</div>

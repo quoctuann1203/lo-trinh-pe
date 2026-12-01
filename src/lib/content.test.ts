@@ -23,6 +23,29 @@ describe.each(weeks.map((w) => [w.number, w] as const))('tuần %i', (_n, week) 
     },
   );
 
+  // Video ngắn trước: người học xem một video giải thích vài phút rồi đọc bài, không phải ngồi qua một tutorial dài.
+  test.each(week.topics.map((t) => [t.slug, t] as const))('chủ đề %s mở đầu bằng video giải thích ngắn', (_slug, topic) => {
+    const vs = topic.videos;
+    expect(vs[0].kind, 'video đầu tiên phải là video giải thích').toBe('giai-thich');
+    const firstLong = vs.findIndex((v) => v.kind === 'xem-them');
+    if (firstLong >= 0) {
+      expect(vs.slice(firstLong).every((v) => v.kind === 'xem-them'), 'video xem thêm phải xếp sau mọi video giải thích').toBe(true);
+    }
+    const short = vs.filter((v) => v.kind === 'giai-thich');
+    for (const v of vs) {
+      expect(v.minutes, v.title).toBeGreaterThan(0);
+      if (v.kind === 'giai-thich') expect(v.minutes, `${v.title} dài quá 10 phút, cắt đoạn hoặc đổi sang xem thêm`).toBeLessThanOrEqual(10);
+      if (v.start !== undefined || v.end !== undefined) {
+        expect(Number.isInteger(v.start) && Number.isInteger(v.end), `${v.title}: start và end là số giây nguyên`).toBe(true);
+        expect(v.end! - v.start!, v.title).toBeGreaterThan(0);
+        expect(Math.abs((v.end! - v.start!) / 60 - v.minutes), `${v.title}: minutes không khớp với đoạn start–end`).toBeLessThanOrEqual(1);
+      }
+    }
+    const total = short.reduce((s, v) => s + v.minutes, 0);
+    expect(total, 'tổng video giải thích quá 20 phút').toBeLessThanOrEqual(20);
+    expect(new Set(vs.map((v) => `${v.id}-${v.start ?? ''}-${v.end ?? ''}`)).size, 'video trùng').toBe(vs.length);
+  });
+
   // Khung bài chuẩn (xem README, mục "Khung một chủ đề"): mọi chủ đề phải đủ các phần.
   test.each(week.topics.map((t) => [t.slug] as const))('chủ đề %s theo đúng khung bài', (slug) => {
     const html = readFileSync(

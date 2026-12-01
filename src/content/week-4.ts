@@ -78,8 +78,10 @@ export const week4: Week = {
       day: 'Thứ Ba',
       lead: 'Chuẩn hoá là tách dữ liệu sao cho mỗi sự thật chỉ nằm ở một chỗ. Khi đó sửa một lần là đúng ở mọi nơi. Sơ đồ quan hệ (ERD) là bản vẽ của kết quả đó: các bảng, và đường nối giữa chúng.',
       videos: [
-        { id: 'GFQaEYEc8_8', title: 'Learn Database Normalization - 1NF, 2NF, 3NF, 4NF, 5NF', source: 'Decomplexify', why: 'Mỗi dạng chuẩn đi kèm một ví dụ dữ liệu bị lỗi cụ thể. Xem tới hết 3NF là đủ cho tuần này.' },
-        { id: 'xsg9BDiwiJE', title: 'Entity Relationship Diagram (ERD) Tutorial - Part 1', source: 'Lucid Software', why: 'Cách đọc ký hiệu chân chim (crow\'s foot) mà Mermaid cũng dùng.' },
+        { id: 'GFQaEYEc8_8', title: 'Learn Database Normalization - 1NF, 2NF, 3NF, 4NF, 5NF', source: 'Decomplexify', kind: 'giai-thich', minutes: 6.5, start: 235, end: 624, why: 'Đoạn dạng chuẩn 1 (1NF): mỗi ô một giá trị, kèm ví dụ dữ liệu bị lỗi.' },
+        { id: 'GFQaEYEc8_8', title: 'Learn Database Normalization - 1NF, 2NF, 3NF, 4NF, 5NF', source: 'Decomplexify', kind: 'giai-thich', minutes: 5.7, start: 624, end: 968, why: 'Đoạn 2NF: mỗi cột phụ thuộc vào cả khoá, không chỉ một phần của khoá.' },
+        { id: 'GFQaEYEc8_8', title: 'Learn Database Normalization - 1NF, 2NF, 3NF, 4NF, 5NF', source: 'Decomplexify', kind: 'giai-thich', minutes: 4.4, start: 968, end: 1229, why: 'Đoạn 3NF: cột không được phụ thuộc vào một cột không phải khoá. Tới đây là đủ cho tuần này.' },
+        { id: 'xsg9BDiwiJE', title: 'Entity Relationship Diagram (ERD) Tutorial - Part 1', source: 'Lucid Software', kind: 'xem-them', minutes: 6.2, why: 'Cách đọc ký hiệu chân chim (crow\'s foot) mà Mermaid cũng dùng.' },
       ],
     },
     {
@@ -89,8 +91,8 @@ export const week4: Week = {
       day: 'Thứ Ba',
       lead: 'Khoá chính là tên gọi vĩnh viễn của một dòng. Mọi khoá ngoại, mọi URL, mọi log đều dùng nó. Vì vậy nó phải không bao giờ đổi, và đó là lý do số điện thoại hay email không nên làm khoá chính.',
       videos: [
-        { id: 'XMPbDBqjN50', title: 'Auto Increment vs UUID: What To Use As A Primary Key?', source: 'Monis Yousuf', why: 'So sánh hai lựa chọn phổ biến theo từng tiêu chí: kích thước, tốc độ ghi, lộ thông tin, sinh id ở client.' },
-        { id: 'fuvHJ3Quq68', title: 'UUIDv4 vs UUIDv7 in PostgreSQL 18', source: 'Josef Machytka', why: 'Vì sao UUID ngẫu nhiên làm index phình và chậm, và uuidv7() mới có trong PostgreSQL 18 sửa điều đó thế nào.' },
+        { id: 'XMPbDBqjN50', title: 'Auto Increment vs UUID: What To Use As A Primary Key?', source: 'Monis Yousuf', kind: 'giai-thich', minutes: 5, why: 'So sánh hai lựa chọn phổ biến theo từng tiêu chí: kích thước, tốc độ ghi, lộ thông tin, sinh id ở client.' },
+        { id: 'fuvHJ3Quq68', title: 'UUIDv4 vs UUIDv7 in PostgreSQL 18', source: 'Josef Machytka', kind: 'xem-them', minutes: 44.7, why: 'Vì sao UUID ngẫu nhiên làm index phình và chậm, và uuidv7() mới có trong PostgreSQL 18 sửa điều đó thế nào.' },
       ],
     },
     {
@@ -100,8 +102,8 @@ export const week4: Week = {
       day: 'Thứ Ba',
       lead: 'Kiểu dữ liệu là ràng buộc rẻ nhất: nó chặn dữ liệu sai trước cả khi <code>CHECK</code> chạy. Ba chỗ người mới hay chọn sai là tiền, thời gian, và cột trạng thái.',
       videos: [
-        { id: 'xxbI2-Nivuo', title: 'SQL Numeric Types Explained: INT vs BIGINT, NUMERIC vs FLOAT, Overflow, NaN and Money', source: 'Prateek Goel, GrowAsEngineers', why: 'Chạy thẳng trên PostgreSQL: tràn số, sai số float, và vì sao không dùng kiểu money.' },
-        { id: 'jyfQmtISr3Y', title: 'TIMESTAMP vs TIMESTAMPTZ - What\'s the difference? Which should I use?', source: 'CockroachDB', why: 'Ngắn, rõ về chỗ hay nhầm nhất của kiểu thời gian. CockroachDB dùng cùng cú pháp với PostgreSQL.' },
+        { id: 'xxbI2-Nivuo', title: 'SQL Numeric Types Explained: INT vs BIGINT, NUMERIC vs FLOAT, Overflow, NaN and Money', source: 'Prateek Goel, GrowAsEngineers', kind: 'giai-thich', minutes: 8.8, start: 119, end: 646, why: 'Đoạn chạy thẳng trên PostgreSQL: tràn số, sai số float, NUMERIC, và vì sao không dùng kiểu money.' },
+        { id: 'jyfQmtISr3Y', title: 'TIMESTAMP vs TIMESTAMPTZ - What\'s the difference? Which should I use?', source: 'CockroachDB', kind: 'giai-thich', minutes: 3.2, why: 'Ngắn, rõ về chỗ hay nhầm nhất của kiểu thời gian. CockroachDB dùng cùng cú pháp với PostgreSQL.' },
       ],
     },
     {
@@ -111,8 +113,9 @@ export const week4: Week = {
       day: 'Thứ Năm',
       lead: 'Migration là các file SQL đánh số theo thời gian, mỗi file mô tả một thay đổi schema. Database ghi lại file nào đã chạy. Nhờ vậy máy bạn, máy đồng đội và server đều đi qua đúng các bước giống nhau, theo đúng thứ tự.',
       videos: [
-        { id: 'mMsZPZKNc4g', title: 'Database Migrations Explained', source: 'Software Developer Diaries', why: 'Vì sao cần migration, và nó giải quyết vấn đề gì khi có nhiều người, nhiều môi trường.' },
-        { id: '-7f1_h-Nves', title: 'SQL Queries & Migrations Made Easy for your Go Projects with dbmate + sqlc', source: 'Parker Landon', why: 'Xem dbmate chạy thật: dbmate new, up, down, schema.sql. Chỉ cần phần dbmate, bỏ qua phần sqlc và Go.' },
+        { id: 'hqF-OExJNfQ', title: 'What Are Database Migrations', source: 'Backend Simplified', kind: 'giai-thich', minutes: 4.6, why: 'Năm phút: migration là gì, vì sao schema phải đi cùng code trong git, chạy lên và chạy lùi thế nào.' },
+        { id: '-7f1_h-Nves', title: 'SQL Queries & Migrations Made Easy for your Go Projects with dbmate + sqlc', source: 'Parker Landon', kind: 'giai-thich', minutes: 4.2, start: 34, end: 288, why: 'Đoạn dbmate chạy thật: dbmate new, up, down, schema.sql. Bỏ qua phần sqlc và Go phía sau.' },
+        { id: 'mMsZPZKNc4g', title: 'Database Migrations Explained', source: 'Software Developer Diaries', kind: 'xem-them', minutes: 26.8, why: 'Vì sao cần migration, và nó giải quyết vấn đề gì khi có nhiều người, nhiều môi trường.' },
       ],
       videoNote: 'Tài liệu dbmate: <a href="https://github.com/amacneil/dbmate#readme" target="_blank" rel="noopener noreferrer">github.com/amacneil/dbmate</a>. Bạn chạy dbmate bằng Docker nên không cần cài Go hay pg_dump.',
     },
@@ -123,8 +126,8 @@ export const week4: Week = {
       day: 'Thứ Năm',
       lead: 'Câu hỏi "xoá giáo viên thì lớp của họ ra sao" phải được trả lời trong schema, không phải trong đầu lập trình viên. Với dữ liệu tiền bạc, câu trả lời thường là: không cho xoá, chỉ cho lưu trữ.',
       videos: [
-        { id: 'SQSpyVNLIpw', title: 'Database Systems - Foreign Key ON DELETE and ON UPDATE Actions', source: 'Appficial', why: 'Ngắn, đủ các lựa chọn RESTRICT, CASCADE, SET NULL kèm ví dụ.' },
-        { id: 'XTVBs3q2pxo', title: 'The Delete Strategy Most Teams Get Wrong..', source: 'Software Developer Diaries', why: 'Xoá mềm và xoá cứng, cái giá ẩn của xoá mềm, và các cách làm khác.' },
+        { id: 'SQSpyVNLIpw', title: 'Database Systems - Foreign Key ON DELETE and ON UPDATE Actions', source: 'Appficial', kind: 'giai-thich', minutes: 2.1, why: 'Ngắn, đủ các lựa chọn RESTRICT, CASCADE, SET NULL kèm ví dụ.' },
+        { id: 'XTVBs3q2pxo', title: 'The Delete Strategy Most Teams Get Wrong..', source: 'Software Developer Diaries', kind: 'giai-thich', minutes: 4.1, why: 'Xoá mềm và xoá cứng, cái giá ẩn của xoá mềm, và các cách làm khác.' },
       ],
     },
     {
@@ -134,8 +137,8 @@ export const week4: Week = {
       day: 'Thứ Bảy',
       lead: 'Trên database trống, lệnh <code>ALTER TABLE</code> nào cũng chạy trong tích tắc. Trên bảng đang có dữ liệu và người dùng, một lệnh sai có thể khoá bảng hàng phút hoặc làm code cũ sập. Expand và contract là cách đổi từng bước nhỏ, bước nào cũng an toàn.',
       videos: [
-        { id: 'ONSCQWLD9d0', title: 'Every engineer should know this.. (Expand-Contract Pattern)', source: 'Software Developer Diaries', why: 'Mẫu expand và contract qua ví dụ đổi tên cột: thêm mới, chạy song song, rồi mới bỏ cũ.' },
-        { id: '-1aO6UznfI0', title: 'How to perform Postgres schema changes in production with zero downtime', source: 'Xata', why: 'Đi sâu riêng cho PostgreSQL: lệnh nào khoá bảng, lock_timeout, thêm ràng buộc NOT VALID. Xem sau khi đọc bài.' },
+        { id: 'ONSCQWLD9d0', title: 'Every engineer should know this.. (Expand-Contract Pattern)', source: 'Software Developer Diaries', kind: 'giai-thich', minutes: 6.6, why: 'Mẫu expand và contract qua ví dụ đổi tên cột: thêm mới, chạy song song, rồi mới bỏ cũ.' },
+        { id: '-1aO6UznfI0', title: 'How to perform Postgres schema changes in production with zero downtime', source: 'Xata', kind: 'xem-them', minutes: 39.7, why: 'Đi sâu riêng cho PostgreSQL: lệnh nào khoá bảng, lock_timeout, thêm ràng buộc NOT VALID. Xem sau khi đọc bài.' },
       ],
     },
     {
@@ -145,7 +148,7 @@ export const week4: Week = {
       day: 'Thứ Bảy',
       lead: 'Schema tuần 3 bắt đầu bằng <code>DROP TABLE</code>: dễ khi tập, nhưng không dùng được khi đã có dữ liệu thật. Hôm nay bạn chuyển nó thành migration trong repo hocphi, rồi đổi schema lần đầu trên dữ liệu có sẵn, theo đúng cách sẽ làm khi đã có người dùng.',
       videos: [
-        { id: 'l_jjjgwNRI0', title: 'The safe way to run zero-downtime database migrations', source: 'programmerCave', why: 'Ôn lại thứ tự các bước tách cột trước khi tự làm: thêm, chép dữ liệu, chuyển code, rồi mới xoá.' },
+        { id: 'l_jjjgwNRI0', title: 'The safe way to run zero-downtime database migrations', source: 'programmerCave', kind: 'giai-thich', minutes: 8.6, why: 'Ôn lại thứ tự các bước tách cột trước khi tự làm: thêm, chép dữ liệu, chuyển code, rồi mới xoá.' },
       ],
       videoNote: 'Bài này chủ yếu là làm. Mở sẵn <a href="https://www.postgresql.org/docs/current/sql-altertable.html" target="_blank" rel="noopener noreferrer">tài liệu ALTER TABLE</a> để tra cú pháp.',
     },
@@ -156,7 +159,7 @@ export const week4: Week = {
       day: 'Thứ Bảy',
       lead: 'Migration là code chạy một lần trên dữ liệu thật, không có nút hoàn tác. Một script chạy up, down, rồi up lại trên database trống sẽ bắt được phần lớn lỗi trước khi chúng chạm tới dữ liệu của giáo viên.',
       videos: [
-        { id: 'NJBQNnfSWzY', title: 'Avoiding deadlocks in Postgres migrations', source: 'pganalyze, 5mins of Postgres', why: 'Một lỗi migration mà database trống không bao giờ lộ ra, chỉ xảy ra khi có người dùng thật.' },
+        { id: 'NJBQNnfSWzY', title: 'Avoiding deadlocks in Postgres migrations', source: 'pganalyze, 5mins of Postgres', kind: 'giai-thich', minutes: 7.6, why: 'Một lỗi migration mà database trống không bao giờ lộ ra, chỉ xảy ra khi có người dùng thật.' },
       ],
       videoNote: 'Muốn đi sâu về lock, xem <a href="https://www.youtube.com/watch?v=DLwGuv1QVQU" target="_blank" rel="noopener noreferrer">Anatomy of table level locks in PostgreSQL</a> (PG Day France 2025). Không bắt buộc.',
     },

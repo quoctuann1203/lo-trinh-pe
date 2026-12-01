@@ -1,0 +1,162 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Offset pagination</strong> (<code>LIMIT 20 OFFSET 40</code>) bảo database đọc rồi bỏ đi 40 dòng đầu, nên trang càng xa càng chậm, và dòng mới chen vào làm trang sau bị lặp hoặc sót. <strong>Cursor pagination</strong> (<code>WHERE id &lt; 81 ORDER BY id DESC LIMIT 20</code>) nhớ dòng cuối đã thấy, nên nhảy thẳng tới đó nhờ index, và không bao giờ lặp hay sót.</p>
+<p>Hình dung đọc sách. Offset giống nói "đọc từ trang 200": ai đó chèn thêm vài trang vào giữa sách thì trang 200 không còn là chỗ bạn dừng. Cursor giống kẹp bookmark: ai chèn gì thì chèn, bạn vẫn mở đúng chỗ đang đọc.</p>
+</div>
+
+<h2>Vì sao không dùng ?page=3 cho mọi thứ</h2>
+<p>Cách ai cũng viết đầu tiên:</p>
+<pre><code>SELECT ... FROM invoices ORDER BY id DESC LIMIT 20 OFFSET ($page - 1) * 20</code></pre>
+<p>Nó có hai vấn đề, và cả hai đều không lộ ra khi database còn ít dữ liệu:</p>
+<ul>
+<li><strong>Chậm dần.</strong> <code>OFFSET 50000</code> không có nghĩa là "nhảy tới dòng 50.000". Database phải đi qua 50.000 dòng đầu, đếm, rồi bỏ đi. Trang 1 nhanh, trang 2.500 chậm.</li>
+<li><strong>Lặp và sót dòng.</strong> Giáo viên đang xem trang 1, gồm hoá đơn 100 tới 81. Trong lúc đó có một hoá đơn mới, số 101. Bấm sang trang 2 là <code>OFFSET 20</code>, giờ bắt đầu từ hoá đơn 81: số 81 hiện lại lần nữa. Nếu ai đó xoá một hoá đơn thì ngược lại, một dòng bị sót mà không ai biết.</li>
+</ul>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Offset pagination</dt><dd>Phân trang bằng số dòng bỏ qua: <code>?page=3</code> hoặc <code>?offset=40</code>. Nhảy được tới trang bất kỳ, nhưng chậm ở trang xa và không ổn định khi dữ liệu đổi.</dd>
+<dt>Cursor pagination, keyset pagination</dt><dd>Phân trang bằng giá trị của dòng cuối đã thấy: "cho tôi 20 dòng sau hoá đơn 81". Nhanh ở mọi trang, ổn định, nhưng chỉ đi tới hoặc lui từng trang.</dd>
+<dt>Cursor</dt><dd>Chuỗi server trả kèm mỗi trang để client gửi lại khi cần trang sau. Client không cần hiểu nó, chỉ gửi lại nguyên văn.</dd>
+<dt>Opaque</dt><dd>Không đọc được bằng mắt, như chuỗi base64. Làm vậy để client không tự chế cursor, và bạn được đổi cách mã hoá về sau.</dd>
+<dt>Thứ tự xác định</dt><dd>Hai lần chạy cùng câu cho cùng thứ tự. <code>ORDER BY billing_month</code> thì không, vì nhiều hoá đơn chung một tháng. Thêm cột phân định như <code>id</code>: <code>ORDER BY billing_month, id</code>.</dd>
+<dt>Lấy dư một dòng</dt><dd>Lấy <code>limit + 1</code> dòng. Có dòng dư nghĩa là còn trang sau, không cần chạy thêm <code>COUNT(*)</code>.</dd>
+</dl>
+
+<h2>Làm thử: đo OFFSET và cursor trên 100.000 dòng</h2>
+<p>Dùng một bảng thử trong database dev, để không phải sinh cả lớp học và ghi danh:</p>
+<pre><code>CREATE TABLE page_demo AS
+SELECT g AS id, (random() * 1000000)::bigint AS amount
+FROM generate_series(1, 100000) AS g;
+ALTER TABLE page_demo ADD PRIMARY KEY (id);
+ANALYZE page_demo;
+
+EXPLAIN ANALYZE SELECT * FROM page_demo ORDER BY id DESC LIMIT 20 OFFSET 0;
+EXPLAIN ANALYZE SELECT * FROM page_demo ORDER BY id DESC LIMIT 20 OFFSET 50000;
+EXPLAIN ANALYZE SELECT * FROM page_demo WHERE id &lt; 50001 ORDER BY id DESC LIMIT 20;</code></pre>
+<p>Cả ba câu đều dùng <code>Index Scan Backward</code> trên khoá chính. Nhìn vào <code>actual ... rows=</code> của dòng Index Scan:</p>
+<ul>
+<li>Câu 1 đọc 20 dòng.</li>
+<li>Câu 2 đọc <strong>50.020</strong> dòng rồi bỏ đi 50.000.</li>
+<li>Câu 3 nhảy thẳng tới id 50.000 nhờ index, và lại chỉ đọc 20 dòng.</li>
+</ul>
+<p>Ghi <code>Execution Time</code> của ba câu vào notes. Con số cụ thể tuỳ máy, nhưng câu 2 sẽ chậm hơn hẳn hai câu kia. Bảng càng lớn, khoảng cách càng xa.</p>
+
+<h2>Cursor cho GET /api/invoices</h2>
+<p>Thứ tự mặc định là hoá đơn mới nhất trước, <code>ORDER BY i.id DESC</code>. Cursor chỉ cần mang id của dòng cuối.</p>
+<pre><code>// src/lib/cursor.ts
+import { z } from 'zod';
+
+export function encodeCursor(value: unknown): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+/** Cursor hỏng hay bị sửa tay thì trả null, route trả 422. */
+export function decodeCursor&lt;T&gt;(raw: string, schema: z.ZodType&lt;T&gt;): T | null {
+  try {
+    return schema.parse(JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')));
+  } catch {
+    return null;
+  }
+}</code></pre>
+<pre><code>// src/lib/db/invoices.ts
+export async function listInvoices(db: Db, teacherId: number, q: { month: string; limit: number; afterId: number | null }) {
+  const { rows } = await db.query(
+    `SELECT i.id, c.name AS class_name, s.name AS student_name, i.billing_month, i.amount,
+            COALESCE(SUM(p.amount), 0)::bigint AS paid
+     FROM invoices i
+     JOIN classes  c ON c.id = i.class_id
+     JOIN students s ON s.id = i.student_id
+     LEFT JOIN payments p ON p.invoice_id = i.id
+     WHERE c.teacher_id = $1 AND i.billing_month = $2
+       AND ($3::bigint IS NULL OR i.id &lt; $3)
+     GROUP BY i.id, c.name, s.name
+     ORDER BY i.id DESC
+     LIMIT $4`,
+    [teacherId, q.month, q.afterId, q.limit + 1],   // lấy dư một dòng
+  );
+  const hasMore = rows.length &gt; q.limit;
+  const page = rows.slice(0, q.limit).map(toInvoiceSummary);
+  return { invoices: page, nextAfterId: hasMore ? page.at(-1)!.id : null };
+}</code></pre>
+<pre><code>// src/app/api/invoices/route.ts
+const Query = z.strictObject({
+  month: z.iso.date().refine((d) =&gt; d.endsWith('-01'), 'Tháng phải là ngày mùng 1'),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().optional(),
+});
+const Cursor = z.object({ id: z.number().int().positive() });
+
+export const GET = withProblems(async (request: NextRequest) =&gt; {
+  const query = Query.safeParse(Object.fromEntries(request.nextUrl.searchParams));
+  if (!query.success) return queryProblem(query.error);
+
+  let afterId: number | null = null;
+  if (query.data.cursor) {
+    const c = decodeCursor(query.data.cursor, Cursor);
+    if (!c) return problem('VALIDATION', 'Cursor không hợp lệ', { errors: [{ parameter: 'cursor', detail: 'Gửi lại đúng nextCursor đã nhận' }] });
+    afterId = c.id;
+  }
+
+  const { invoices, nextAfterId } = await listInvoices(pool, currentTeacherId(), { ...query.data, afterId });
+  return Response.json({ invoices, nextCursor: nextAfterId &amp;&amp; encodeCursor({ id: nextAfterId }) });
+});</code></pre>
+<p><code>queryProblem</code> là bản của <code>validationProblem</code> cho query string, trả <code>{ parameter, detail }</code> thay cho <code>pointer</code>. Tự viết nó trong <code>src/lib/http.ts</code>, ba dòng.</p>
+<p>Ba quyết định đáng nói khi thu âm:</p>
+<ul>
+<li><strong>Giữ tên <code>invoices</code></strong> trong response, chỉ thêm <code>nextCursor</code>. Client cũ đọc <code>invoices</code> vẫn chạy.</li>
+<li><strong><code>limit</code> có trần 100.</strong> Không có trần thì <code>?limit=1000000</code> là một cách làm sập server rất rẻ.</li>
+<li><strong>Không trả tổng số trang.</strong> <code>COUNT(*)</code> trên bảng lớn tốn gần bằng đọc cả bảng, và với cursor thì "trang 3 trên 10" không có nghĩa. Giao diện hiện nút "Xem thêm" khi <code>nextCursor</code> khác <code>null</code>.</li>
+</ul>
+
+<h2>Test: đi hết các trang, có dòng mới chen vào</h2>
+<pre><code>test('đi hết các trang không lặp, không sót, kể cả khi có hoá đơn mới', async () =&gt; {
+  const created = await createInvoices(7);   // hàm tạo dữ liệu thử của bạn, tháng 2026-12-01
+  const seen: number[] = [];
+  let cursor: string | null = null;
+  let pages = 0;
+  do {
+    const url = '/api/invoices?month=2026-12-01&amp;limit=3' + (cursor ? `&amp;cursor=${cursor}` : '');
+    const body = await (await getInvoices(url)).json();
+    seen.push(...body.invoices.map((i: { id: number }) =&gt; i.id));
+    cursor = body.nextCursor;
+    if (++pages === 1) await createInvoices(1);   // có hoá đơn mới sau khi đã xem trang 1
+  } while (cursor);
+
+  expect(pages).toBe(3);
+  expect(new Set(seen).size).toBe(seen.length);        // không lặp
+  expect(seen).toEqual(created.map((i) =&gt; i.id).sort((a, b) =&gt; b - a));   // không sót, đúng thứ tự
+});</code></pre>
+<p>Hoá đơn mới không nằm trong <code>seen</code>: nó mới hơn trang 1, nên chỉ hiện khi giáo viên tải lại từ đầu. Đổi câu SQL sang <code>OFFSET</code> rồi chạy lại để thấy test đỏ ở dòng "không lặp".</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"OFFSET 50000 thì database nhảy thẳng tới dòng 50.000."</span><span class="fix">Nó đọc 50.000 dòng đầu rồi bỏ đi. Xem actual rows trong EXPLAIN ANALYZE là thấy.</span></p>
+  <p><span class="wrong">"Sắp xếp theo billing_month là đủ cho cursor."</span><span class="fix">Nhiều hoá đơn chung một tháng, nên thứ tự giữa chúng không xác định, và cursor có thể bỏ sót. Luôn thêm id làm cột phân định cuối.</span></p>
+  <p><span class="wrong">"Cursor là id thì cứ cho client gửi ?after=81."</span><span class="fix">Được, nhưng client sẽ tự chế giá trị, và bạn không đổi được cách mã hoá khi thêm cột sắp xếp. Mã hoá thành chuỗi opaque ngay từ đầu.</span></p>
+  <p><span class="wrong">"Cursor luôn tốt hơn offset."</span><span class="fix">Cursor không nhảy được tới trang 7. Bảng quản trị vài trăm dòng cần số trang thì offset vẫn ổn. Danh sách dài, thay đổi liên tục, cuộn vô tận thì dùng cursor.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Vì sao lấy <code>limit + 1</code> dòng?</summary><div><p>Dòng dư cho biết còn trang sau hay không, mà không phải chạy thêm một câu <code>COUNT(*)</code>. Dòng dư không được trả về cho client.</p></div></details>
+<details><summary>Giáo viên đang ở trang 2 thì một hoá đơn ở trang 1 bị xoá. Với cursor, trang 3 có sót dòng nào không?</summary><div><p>Không. Trang 3 bắt đầu sau id cuối của trang 2, bất kể phía trước có bao nhiêu dòng. Với offset, mọi thứ dịch lên một dòng và một hoá đơn bị sót.</p></div></details>
+<details><summary>Client gửi một cursor đã bị sửa tay thành chuỗi rác. Trả gì?</summary><div><p>422 kèm lỗi ở <code>parameter: "cursor"</code>. Không được để <code>JSON.parse</code> ném lỗi thành 500.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>So sánh offset và cursor pagination.</summary><div><p>Offset dùng <code>LIMIT</code> và <code>OFFSET</code>: dễ làm, nhảy được tới trang bất kỳ, nhưng database phải đọc rồi bỏ mọi dòng phía trước nên trang xa chậm, và khi dữ liệu thêm hoặc xoá thì trang sau bị lặp hoặc sót. Cursor lọc bằng giá trị của dòng cuối đã thấy, như <code>WHERE id &lt; $1</code>, nên dùng được index để nhảy thẳng tới chỗ đó, tốc độ như nhau ở mọi trang, và ổn định khi dữ liệu đổi. Đổi lại, cursor không nhảy được tới trang N. Tôi dùng cursor cho danh sách dài và hay thay đổi, offset cho bảng nhỏ cần số trang.</p></div></details>
+  <details><summary>Làm cursor pagination khi sắp xếp theo một cột có thể trùng giá trị thế nào?</summary><div><p>Thêm một cột duy nhất làm cột phân định cuối, thường là id: <code>ORDER BY amount DESC, id DESC</code>. Cursor mang cả hai giá trị, và điều kiện dùng so sánh theo cặp: <code>WHERE (amount, id) &lt; ($1, $2)</code>. Thêm index trên đúng hai cột đó theo đúng thứ tự.</p></div></details>
+  <details><summary>Vì sao cursor nên là chuỗi opaque?</summary><div><p>Để client coi nó là thứ chỉ gửi lại, không tự tạo. Nhờ vậy tôi đổi được nội dung bên trong, như thêm cột sắp xếp, mà không phá client nào. Server vẫn phải kiểm cursor như mọi input khác, vì opaque không có nghĩa là không sửa được.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>OFFSET đọc rồi bỏ mọi dòng phía trước, và lặp hoặc sót dòng khi dữ liệu đổi. Cursor nhảy thẳng tới chỗ đang đọc bằng index.</li>
+<li>Thứ tự phải xác định: luôn có id làm cột cuối. Lấy dư một dòng để biết còn trang sau.</li>
+<li>Cursor là chuỗi opaque, limit có trần, và test đi hết các trang khi có dòng mới chen vào.</li>
+</ol>
+</div>

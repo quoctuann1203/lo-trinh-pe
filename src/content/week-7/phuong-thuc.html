@@ -1,0 +1,143 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Method <strong>an toàn</strong> (<code>GET</code>, <code>HEAD</code>, <code>OPTIONS</code>) không thay đổi gì trên server. Method <strong>idempotent</strong> (các method an toàn, cộng <code>PUT</code> và <code>DELETE</code>) gọi một lần hay nhiều lần thì trạng thái server như nhau. <code>POST</code> và <code>PATCH</code> không hứa điều đó, nên gửi lại có thể tạo ra bản thứ hai.</p>
+<p>Hình dung nút bấm thang máy. Bấm "tầng 5" ba lần thì thang vẫn chỉ lên tầng 5 một lần: đó là idempotent. Bỏ ba đồng xu vào máy bán nước thì được ba lon: đó là <code>POST</code>.</p>
+</div>
+
+<h2>Vì sao phải quan tâm request nào gửi lại được</h2>
+<p>Mạng không hoàn hảo. Phụ huynh bấm "Đã đóng" trên điện thoại, request tới server, server ghi xong, rồi sóng yếu làm mất response. App thấy hết thời gian chờ. Giờ làm gì?</p>
+<ul>
+<li>Nếu request là <code>GET /api/invoices/42</code>: gửi lại, không sao.</li>
+<li>Nếu là <code>DELETE /api/payments/9</code>: gửi lại, khoản đóng đã xoá thì vẫn là đã xoá.</li>
+<li>Nếu là <code>POST /api/invoices/42/payments</code>: gửi lại là có thể ghi hai khoản đóng. Đây là lý do bạn thêm <code>Idempotency-Key</code> ở tuần 5.</li>
+</ul>
+<p>Thư viện HTTP, proxy và trình duyệt dựa vào đúng các tính chất này. Trình duyệt hỏi "Gửi lại biểu mẫu?" khi bạn tải lại một trang có <code>POST</code>, nhưng tải lại trang <code>GET</code> thì không hỏi gì. Nếu bạn làm một <code>GET</code> có tác dụng phụ, như <code>GET /api/payments/9/delete</code>, thì một công cụ tải trước đường link cũng đủ xoá dữ liệu.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>An toàn (safe)</dt><dd>Client không yêu cầu thay đổi gì. Server vẫn được ghi log hay đếm lượt xem, nhưng đó không phải điều client đòi.</dd>
+<dt>Idempotent</dt><dd>Gửi cùng một request N lần để lại trạng thái giống hệt gửi một lần. Nói về <em>trạng thái server</em>, không nói về response: <code>DELETE</code> lần hai có thể trả 404 mà vẫn idempotent.</dd>
+<dt><code>PUT</code></dt><dd>Thay toàn bộ tài nguyên bằng cái client gửi lên. Trường nào không gửi nghĩa là không còn.</dd>
+<dt><code>PATCH</code></dt><dd>Sửa một phần tài nguyên. Trường nào không gửi thì giữ nguyên.</dd>
+<dt>JSON Merge Patch</dt><dd>Quy ước cho body của <code>PATCH</code> (RFC 7396): gửi trường nào thì đổi trường đó, gửi <code>null</code> là xoá giá trị. Đúng kiểu bạn hay viết mà không biết tên.</dd>
+<dt>Idempotency key</dt><dd>Một chuỗi ngẫu nhiên client gửi kèm <code>POST</code>. Server nhớ khoá đã xử lý, gặp lại thì trả kết quả cũ thay vì làm lần nữa.</dd>
+</dl>
+
+<h2>Bảng tính chất của các method</h2>
+<div class="tbl"><table>
+<thead><tr><th>Method</th><th>Dùng để</th><th>An toàn</th><th>Idempotent</th><th>Có body</th></tr></thead>
+<tbody>
+<tr><td><code>GET</code></td><td>Đọc</td><td>Có</td><td>Có</td><td>Không</td></tr>
+<tr><td><code>HEAD</code></td><td>Như GET nhưng chỉ lấy header</td><td>Có</td><td>Có</td><td>Không</td></tr>
+<tr><td><code>POST</code></td><td>Tạo mới trong collection, hoặc một hành động</td><td>Không</td><td>Không</td><td>Có</td></tr>
+<tr><td><code>PUT</code></td><td>Thay cả tài nguyên</td><td>Không</td><td>Có</td><td>Có</td></tr>
+<tr><td><code>PATCH</code></td><td>Sửa một phần</td><td>Không</td><td>Không bắt buộc</td><td>Có</td></tr>
+<tr><td><code>DELETE</code></td><td>Xoá</td><td>Không</td><td>Có</td><td>Thường không</td></tr>
+</tbody>
+</table></div>
+<p><code>PATCH</code> ghi "không bắt buộc" vì nó tuỳ body. <code>{ "name": "Chị Lan" }</code> gửi mười lần vẫn ra cùng kết quả, nên idempotent. <code>{ "op": "increment", "field": "reminders" }</code> thì mỗi lần cộng thêm một, nên không. Client không biết body của bạn thuộc loại nào, nên không được tự gửi lại <code>PATCH</code>.</p>
+
+<h2>PUT và PATCH khác nhau ở đâu</h2>
+<p>Phụ huynh số 7 đang là <code>{ "phone": "0901234567", "name": null }</code>. Giáo viên muốn điền tên.</p>
+<pre><code>PUT /api/parents/7
+{ "name": "Chị Lan" }
+// Kết quả: { "phone": null, "name": "Chị Lan" }, vì PUT thay cả tài nguyên.
+// Với hocphi còn tệ hơn: phone là NOT NULL, nên request này phải bị từ chối 422.
+
+PATCH /api/parents/7
+{ "name": "Chị Lan" }
+// Kết quả: { "phone": "0901234567", "name": "Chị Lan" }</code></pre>
+<p>Với form chỉ sửa vài trường, <code>PATCH</code> là lựa chọn tự nhiên. <code>PUT</code> hợp khi client luôn có trong tay toàn bộ tài nguyên, như một trang cài đặt lưu cả khối.</p>
+
+<h2>Làm thử: PATCH /api/parents/[id]</h2>
+<pre><code>// src/app/api/parents/[id]/route.ts
+import { z } from 'zod';
+import { currentTeacherId } from '@/lib/auth';
+import { pool } from '@/lib/db/pool';
+import { updateParent } from '@/lib/db/parents';
+import { problem, readJson, validationProblem } from '@/lib/http';
+
+const ParentId = z.coerce.number().int().positive();
+const Body = z
+  .strictObject({
+    name: z.string().trim().min(1).max(100).nullable(),
+    phone: z.string().regex(/^0\d{9}$/, 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0'),
+  })
+  .partial()
+  .refine((b) =&gt; Object.keys(b).length &gt; 0, 'Cần gửi ít nhất một trường');
+
+export async function PATCH(request: Request, ctx: RouteContext&lt;'/api/parents/[id]'&gt;) {
+  const id = ParentId.safeParse((await ctx.params).id);
+  if (!id.success) return problem('NOT_FOUND', 'Không có phụ huynh này');
+
+  const json = await readJson(request);
+  if (!json.ok) return json.response;
+  const body = Body.safeParse(json.value);
+  if (!body.success) return validationProblem(body.error);
+
+  const parent = await updateParent(pool, currentTeacherId(), id.data, body.data);
+  if (!parent) return problem('NOT_FOUND', 'Không có phụ huynh này');
+  return Response.json({ parent });
+}</code></pre>
+<p><code>problem</code>, <code>validationProblem</code> và <code>readJson</code> nằm trong <code>src/lib/http.ts</code>, viết ở chủ đề lỗi chuẩn hôm Thứ Năm. Hôm nay chưa có thì viết tạm <code>readJson</code> bằng <code>try { await request.json() }</code> như tuần 5. Phần quan trọng ở đây là store, nơi chỉ những trường được gửi mới vào câu <code>UPDATE</code>:</p>
+<pre><code>// src/lib/db/parents.ts
+import 'server-only';
+import type { Db } from './tx';
+
+const COLUMNS = { name: 'name', phone: 'phone' } as const;
+
+export async function updateParent(db: Db, teacherId: number, id: number, patch: Partial&lt;Record&lt;keyof typeof COLUMNS, string | null&gt;&gt;) {
+  const keys = Object.keys(patch) as (keyof typeof COLUMNS)[];
+  // Tên cột lấy từ COLUMNS, không bao giờ từ dữ liệu client. Giá trị đi qua $2, $3...
+  const sets = keys.map((k, i) =&gt; `${COLUMNS[k]} = $${i + 3}`).join(', ');
+  const { rows } = await db.query(
+    `UPDATE parents p SET ${sets}
+     WHERE p.id = $1
+       AND EXISTS (
+         SELECT 1 FROM students s
+         JOIN enrollments e ON e.student_id = s.id
+         JOIN classes c ON c.id = e.class_id
+         WHERE s.parent_id = p.id AND c.teacher_id = $2)
+     RETURNING id, phone, name`,
+    [id, teacherId, ...keys.map((k) =&gt; patch[k])],
+  );
+  return rows[0] ?? null;
+}</code></pre>
+<p>Thử bằng curl rồi ghi kết quả vào notes:</p>
+<pre><code>curl -X PATCH localhost:3000/api/parents/7 -H 'content-type: application/json' -d '{"name":"Chị Lan"}'
+curl -X PATCH localhost:3000/api/parents/7 -H 'content-type: application/json' -d '{"name":"Chị Lan"}'
+curl -X PATCH localhost:3000/api/parents/7 -H 'content-type: application/json' -d '{}'
+curl -X PATCH localhost:3000/api/parents/7 -H 'content-type: application/json' -d '{"role":"admin"}'</code></pre>
+<p>Hai lần đầu ra cùng một kết quả: body này idempotent. Lần ba trả 422 vì không có trường nào. Lần bốn trả 422 vì <code>strictObject</code> không nhận trường lạ. Thiếu <code>strictObject</code>, trường lạ bị lặng lẽ bỏ qua, và client gõ nhầm <code>nmae</code> sẽ tưởng đã lưu.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+  <p><span class="wrong">"DELETE lần hai trả 404, vậy DELETE không idempotent."</span><span class="fix">Idempotent nói về trạng thái server, không nói về response. Sau lần một hay lần mười, khoản đóng số 9 đều không còn. Trả 404 hay 204 ở lần hai đều được, miễn là nhất quán.</span></p>
+  <p><span class="wrong">"GET cũng đổi dữ liệu được, miễn là tiện."</span><span class="fix">Trình duyệt, cache và công cụ tải trước link coi GET là an toàn và gửi nó bất cứ lúc nào. Một GET có tác dụng phụ sẽ bị kích hoạt mà người dùng không hề bấm.</span></p>
+  <p><span class="wrong">"PATCH luôn idempotent vì chỉ gán giá trị."</span><span class="fix">Tuỳ body. Gán giá trị cố định thì idempotent, còn "cộng thêm một" hay "thêm vào danh sách" thì không. Đừng để thư viện tự gửi lại PATCH.</span></p>
+  <p><span class="wrong">"Dùng POST cho mọi thứ cho đơn giản."</span><span class="fix">Bạn mất mọi tín hiệu tự động: không cache được, không gửi lại an toàn được, và người đọc không biết request nào đổi dữ liệu. POST chỉ dành cho tạo mới và hành động không khớp method nào khác.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Thư viện fetch của app tự gửi lại khi mất mạng. Bạn cho nó gửi lại những method nào?</summary><div><p><code>GET</code>, <code>HEAD</code>, <code>PUT</code>, <code>DELETE</code>. <code>POST</code> chỉ gửi lại khi có <code>Idempotency-Key</code> và server hỗ trợ nó. <code>PATCH</code> thì không, trừ khi bạn biết chắc body của mình idempotent.</p></div></details>
+<details><summary>Gửi <code>PUT /api/parents/7</code> với body <code>{ "name": "Chị Lan" }</code>. Server hocphi nên trả gì?</summary><div><p>422. <code>PUT</code> thay cả tài nguyên, nên thiếu <code>phone</code> nghĩa là xoá số điện thoại, mà cột đó là <code>NOT NULL</code>. Nếu không định hỗ trợ <code>PUT</code> thì đừng export hàm <code>PUT</code>, Next.js sẽ trả 405.</p></div></details>
+<details><summary>Vì sao tên cột trong câu UPDATE lấy từ <code>COLUMNS</code> chứ không từ <code>Object.keys(body)</code> trực tiếp?</summary><div><p>Tên cột không đi qua tham số <code>$1</code> được, nên nó nằm thẳng trong chuỗi SQL. Lấy từ một bảng cố định trong code thì client không thể chèn gì vào SQL, kể cả khi zod lỡ cho lọt một trường lạ.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+  <details><summary>Idempotent là gì? Method nào idempotent?</summary><div><p>Gửi cùng một request nhiều lần để lại trạng thái server giống như gửi một lần. Theo RFC 9110, <code>GET</code>, <code>HEAD</code>, <code>OPTIONS</code>, <code>PUT</code> và <code>DELETE</code> idempotent. <code>POST</code> không, và <code>PATCH</code> không được đảm bảo. Nó quan trọng vì mạng có thể mất response sau khi server đã làm xong, và chỉ request idempotent mới gửi lại được mà không sợ làm hai lần. Với <code>POST</code> quan trọng như thanh toán, tôi thêm idempotency key.</p></div></details>
+  <details><summary>PUT và PATCH khác nhau thế nào?</summary><div><p><code>PUT</code> thay toàn bộ tài nguyên bằng cái client gửi: trường nào thiếu là mất. <code>PATCH</code> chỉ đổi những trường được gửi. <code>PUT</code> luôn idempotent, còn <code>PATCH</code> tuỳ body. Trong thực tế tôi dùng <code>PATCH</code> với kiểu JSON Merge Patch cho phần lớn form sửa, và chỉ hỗ trợ <code>PUT</code> khi client thật sự giữ cả tài nguyên.</p></div></details>
+  <details><summary>Làm sao cho một endpoint POST thanh toán an toàn khi client gửi lại?</summary><div><p>Client sinh một idempotency key cho mỗi lần bấm và gửi trong header. Server lưu khoá đó cùng kết quả, có ràng buộc <code>UNIQUE</code>, trong cùng transaction với việc ghi khoản đóng. Gặp lại khoá thì trả kết quả cũ. Ràng buộc trong database đảm bảo hai request đến cùng lúc cũng chỉ một cái ghi được.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>An toàn: GET, HEAD, OPTIONS. Idempotent: các method an toàn cộng PUT và DELETE.</li>
+<li>Idempotent nói về trạng thái server, không nói về response. DELETE lần hai trả 404 vẫn ổn.</li>
+<li>PATCH cho form sửa một phần, dùng strictObject và bảng tên cột cố định. POST cần idempotency key khi gửi lại là nguy hiểm.</li>
+</ol>
+</div>

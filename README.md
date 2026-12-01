@@ -1,6 +1,6 @@
 # Lộ trình Full Stack Developer
 
-Web app học theo lộ trình 52 tuần để trở thành full-stack developer, bám theo [roadmap Full Stack của roadmap.sh](https://roadmap.sh/full-stack). Năm giai đoạn: backend với Node.js và PostgreSQL (Node.js, PostgreSQL, RESTful API, JWT, Redis), nền tảng web (HTML, CSS, JavaScript, npm, Git, GitHub), React và Tailwind cùng một ứng dụng hoàn chỉnh, DevOps (Linux, AWS, Monit, GitHub Actions, Ansible, Terraform), và ôn tập đi làm. Các checkpoint dự án của roadmap.sh được gắn nhãn trên từng tuần. Lộ trình gắn công cụ thu học phí cho giáo viên làm dự án hoàn chỉnh, và có thêm vài tuần về sản phẩm (người dùng thật, analytics, phỏng vấn người dùng). Trang `/ban-do` là bản đồ kiểu roadmap.sh: mỗi chủ đề có mô tả, link học lấy từ roadmap.sh và ô để đánh dấu đã xong. Trang chủ là bản đồ lộ trình 52 tuần; hiện đã soạn tuần 1 tới 6. Mỗi tuần có kế hoạch bốn buổi và 8 chủ đề. Mỗi chủ đề có video phát ngay trong trang, phần giải thích từ gốc, các lỗi hay nhầm, câu hỏi phỏng vấn kèm cách trả lời, và một bộ trắc nghiệm ôn tập có giải thích từng câu. Trang `/on-tap` trộn câu trắc nghiệm của nhiều tuần để ôn lại, ưu tiên được chủ đề còn điểm thấp.
+Web app học theo lộ trình 52 tuần để trở thành full-stack developer, bám theo [roadmap Full Stack của roadmap.sh](https://roadmap.sh/full-stack). Năm giai đoạn: backend với Node.js và PostgreSQL (Node.js, PostgreSQL, RESTful API, JWT, Redis), nền tảng web (HTML, CSS, JavaScript, npm, Git, GitHub), React và Tailwind cùng một ứng dụng hoàn chỉnh, DevOps (Linux, AWS, Monit, GitHub Actions, Ansible, Terraform), và ôn tập đi làm. Các checkpoint dự án của roadmap.sh được gắn nhãn trên từng tuần. Lộ trình gắn công cụ thu học phí cho giáo viên làm dự án hoàn chỉnh, và có thêm vài tuần về sản phẩm (người dùng thật, analytics, phỏng vấn người dùng). Trang `/ban-do` là bản đồ kiểu roadmap.sh: mỗi chủ đề có mô tả, link học lấy từ roadmap.sh và ô để đánh dấu đã xong. Trang chủ là bản đồ lộ trình 52 tuần; hiện đã soạn tuần 1 tới 7. Mỗi tuần có kế hoạch bốn buổi và 8 chủ đề. Mỗi chủ đề mở đầu bằng một vài video giải thích ngắn, mỗi video tối đa 10 phút, phát ngay trong trang (video dài chỉ phát đúng đoạn cần xem, tutorial trọn bộ để ở mục xem thêm), phần giải thích từ gốc, các lỗi hay nhầm, câu hỏi phỏng vấn kèm cách trả lời, và một bộ trắc nghiệm ôn tập có giải thích từng câu. Trang `/on-tap` trộn câu trắc nghiệm của nhiều tuần để ôn lại, ưu tiên được chủ đề còn điểm thấp.
 
 ## Chạy trên máy
 
@@ -81,7 +81,7 @@ src/
     tuan/[week]/page.tsx           ← tổng quan tuần: mục tiêu, bốn buổi
     tuan/[week]/[topic]/page.tsx   ← trang một chủ đề
   components/
-    VideoPlayer.tsx                ← trình phát YouTube, chỉ tải khi bấm phát
+    VideoPlayer.tsx                ← trình phát YouTube: video ngắn trước, phát theo đoạn, chỉ tải khi bấm phát
     Sidebar.tsx                    ← mục lục, tiến độ, chọn tuần
     ProgressControls.tsx           ← nút "đã hiểu", checklist mục tiêu
     FullStackMap.tsx               ← các ô chủ đề và bảng chi tiết của trang bản đồ
@@ -91,7 +91,7 @@ src/
     types.ts                       ← kiểu dữ liệu Week, Topic, Video, Session, QuizQuestion
     roadmap.ts                     ← 5 giai đoạn, 52 tuần và checkpoint theo roadmap.sh
     fullstack-map.ts               ← chủ đề, mô tả và link học của trang bản đồ
-    week-1.ts … week-6.ts          ← danh sách chủ đề, video, kế hoạch buổi
+    week-1.ts … week-7.ts          ← danh sách chủ đề, video, kế hoạch buổi
     week-N/*.html                  ← phần giải thích chi tiết của từng chủ đề
     week-N/quiz.ts                 ← trắc nghiệm của 8 chủ đề trong tuần
   lib/
@@ -103,11 +103,11 @@ src/
 
 ## Thêm một tuần mới
 
-1. Tạo `src/content/week-7.ts` theo mẫu `week-6.ts`: 8 chủ đề, bốn buổi, mục tiêu.
-2. Tạo thư mục `src/content/week-7/` với một file `<slug>.html` cho mỗi chủ đề.
-3. Tạo `src/content/week-7/quiz.ts` theo mẫu `week-6/quiz.ts`: ít nhất 5 câu cho mỗi chủ đề.
-4. Thêm `week7` vào mảng `weeks` và `quiz7` vào `quizzes` trong `src/lib/content.ts`.
-5. Chạy `npm run test:run`. Test sẽ báo nếu thiếu file nội dung, mã video sai định dạng, buổi học trỏ tới chủ đề không tồn tại, hay trắc nghiệm thiếu câu hoặc sai quy tắc.
+1. Tạo `src/content/week-8.ts` theo mẫu `week-7.ts`: 8 chủ đề, bốn buổi, mục tiêu.
+2. Tạo thư mục `src/content/week-8/` với một file `<slug>.html` cho mỗi chủ đề.
+3. Tạo `src/content/week-8/quiz.ts` theo mẫu `week-7/quiz.ts`: ít nhất 5 câu cho mỗi chủ đề.
+4. Thêm `week8` vào mảng `weeks` và `quiz8` vào `quizzes` trong `src/lib/content.ts`.
+5. Chạy `npm run test:run`. Test sẽ báo nếu thiếu file nội dung, mã video sai định dạng, video giải thích dài quá 10 phút, buổi học trỏ tới chủ đề không tồn tại, hay trắc nghiệm thiếu câu hoặc sai quy tắc.
 
 ### Khung một chủ đề
 
@@ -137,7 +137,25 @@ Mỗi câu là `{ q, correct, wrong, explain }`. Đáp án đúng viết riêng 
 - Đáp án đúng không được là câu dài nhất ở quá 40% số câu của một chủ đề, nếu không người học đoán theo độ dài. Viết đáp án sai cho cụ thể như đáp án đúng, mỗi cái là một hiểu nhầm có thật.
 - Chỉ dùng thẻ `<code>`, `<strong>`, `<em>`, `<br>`; dấu `<` trong code viết `&lt;`.
 
-Mã video là 11 ký tự sau `v=` trong link YouTube. Nếu chủ sở hữu tắt chế độ nhúng, video sẽ không phát trong trang. Khi đó dùng link "Mở trên YouTube" ngay dưới khung video, hoặc thay bằng video khác.
+### Video
+
+Người học dễ nản trước một tutorial 40 phút. Nên mỗi chủ đề mở đầu bằng video giải thích ngắn, và video dài chỉ phát đúng đoạn cần xem.
+
+| Trường | Viết thế nào |
+| --- | --- |
+| `id` | 11 ký tự sau `v=` trong link YouTube |
+| `kind` | `giai-thich`: giải thích đúng khái niệm, tối đa 10 phút. `xem-them`: tutorial dài, podcast, bài nói đi sâu, ghi rõ là không bắt buộc |
+| `minutes` | Độ dài thật của phần cần xem, lấy từ YouTube, không ước đoán |
+| `start`, `end` | Số giây, khi chỉ cần một đoạn của video dài. Lấy theo chương (chapter) trong mô tả video, để đoạn cắt bắt đầu và kết thúc đúng chỗ người nói đổi ý |
+| `why` | Đoạn này nói gì và vì sao xem nó. Với đoạn cắt, mở đầu bằng "Đoạn …" |
+
+Test kiểm:
+
+- Video đầu tiên là `giai-thich`, và mọi video `xem-them` xếp sau các video giải thích.
+- Video `giai-thich` tối đa 10 phút. Tổng các video giải thích của một chủ đề tối đa 20 phút.
+- Có `start`/`end` thì `minutes` phải khớp với độ dài đoạn, lệch không quá 1 phút.
+
+Một video có thể xuất hiện nhiều lần trong cùng chủ đề với các đoạn khác nhau. Nếu chủ sở hữu tắt chế độ nhúng, video sẽ không phát trong trang. Khi đó dùng link "Mở trên YouTube" ngay dưới khung video (link mở đúng giây bắt đầu của đoạn), hoặc thay bằng video khác.
 
 ## Ghi chú kỹ thuật
 

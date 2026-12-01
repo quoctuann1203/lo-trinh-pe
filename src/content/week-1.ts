@@ -149,7 +149,21 @@ export const week1: Week = {
           "id": "ENrzD9HAZK4",
           "title": "Node.js Ultimate Beginner's Guide in 7 Easy Steps",
           "source": "Fireship",
-          "why": "Phần đầu giải thích Node là gì và vì sao nó không chặn. Phần sau dựng app bằng Express, không bắt buộc xem."
+          "kind": "giai-thich",
+          "minutes": 5.3,
+          "start": 0,
+          "end": 318,
+          "why": "Năm phút đầu: Node là gì, runtime khác trình duyệt ở đâu, chạy file đầu tiên. Đủ để đọc bài."
+        },
+        {
+          "id": "ENrzD9HAZK4",
+          "title": "Node.js Ultimate Beginner's Guide in 7 Easy Steps",
+          "source": "Fireship",
+          "kind": "xem-them",
+          "minutes": 11,
+          "start": 318,
+          "end": 980,
+          "why": "Phần còn lại: event, đọc file, module, npm, rồi dựng app bằng Express. Xem khi muốn code theo."
         }
       ],
       "videoNote": null
@@ -165,18 +179,28 @@ export const week1: Week = {
           "id": "8aGhZQkoFbQ",
           "title": "What the heck is the event loop anyway?",
           "source": "Philip Roberts, JSConf EU 2014",
-          "why": "Bài nói kinh điển. Ví dụ dùng trình duyệt, nhưng call stack và hàng đợi callback hoạt động y như trong Node. Xem trước tiên."
+          "kind": "giai-thich",
+          "minutes": 9,
+          "start": 241,
+          "end": 780,
+          "why": "Đoạn chính của bài nói kinh điển: từ call stack tới lúc event loop đẩy callback vào stack. Ví dụ dùng trình duyệt, nhưng Node chạy y như vậy."
         },
         {
           "id": "eiC58R16hb8",
           "title": "JavaScript Visualized: Event Loop, Web APIs, (Micro)task Queue",
           "source": "Lydia Hallie",
-          "why": "Hình động rất rõ về khác nhau giữa microtask và task queue. Xem sau video trên."
+          "kind": "giai-thich",
+          "minutes": 4.5,
+          "start": 382,
+          "end": 652,
+          "why": "Đoạn microtask queue, có hình động: vì sao callback của promise chạy trước setTimeout. Xem sau video trên."
         },
         {
           "id": "PNa9OMajw9w",
           "title": "Everything You Need to Know About Node.js Event Loop",
           "source": "Bert Belder, keynote Node.js Interactive",
+          "kind": "xem-them",
+          "minutes": 15.7,
           "why": "Đúng về Node: các pha, thread pool, những hình vẽ sai hay gặp trên mạng. Khó hơn, xem khi đã nắm hai video trên."
         }
       ],
@@ -193,18 +217,24 @@ export const week1: Week = {
           "id": "RvYYCGs45L4",
           "title": "JavaScript Promise in 100 Seconds",
           "source": "Fireship",
+          "kind": "giai-thich",
+          "minutes": 1.7,
           "why": "Khởi động nhanh trước khi đọc."
         },
         {
           "id": "Xs1EMmBLpn4",
           "title": "JavaScript Visualized: Promise Execution",
           "source": "Lydia Hallie",
+          "kind": "giai-thich",
+          "minutes": 8.7,
           "why": "Thấy tận mắt promise được tạo, resolve, và đưa callback vào microtask queue thế nào."
         },
         {
           "id": "vn3tm0quoqE",
           "title": "The Async Await Episode I Promised",
           "source": "Fireship",
+          "kind": "xem-them",
+          "minutes": 12.1,
           "why": "Viết async/await cho gọn, chạy tuần tự hay song song, và các bẫy trong vòng lặp."
         }
       ],
@@ -218,9 +248,27 @@ export const week1: Week = {
       "lead": "Lỗi có ba con đường: đi ngược call stack, đi theo chuỗi promise, hoặc tới listener của sự kiện <code>'error'</code>. Lỗi không ai bắt sẽ làm process sập, và với lỗi lập trình thì sập rồi khởi động lại là đúng.",
       "videos": [
         {
+          "id": "cFTFtuEQ-10",
+          "title": "try, catch, finally, throw - error handling in JavaScript",
+          "source": "freeCodeCamp.org",
+          "kind": "giai-thich",
+          "minutes": 5.8,
+          "why": "Sáu phút về throw, try, catch và finally. Nắm chắc đường đi của lỗi đồng bộ trước khi đọc tới promise."
+        },
+        {
+          "id": "oXbSaNEF1VQ",
+          "title": "Node.js Error Handling: Unhandled Rejections, the uncaughtException Trap, Why Crashing Is Right",
+          "source": "The Interview Loop",
+          "kind": "giai-thich",
+          "minutes": 8.9,
+          "why": "Lỗi không ai bắt đi đâu: unhandledRejection, uncaughtException, và vì sao để process dừng rồi khởi động lại là cách đúng."
+        },
+        {
           "id": "vAH4GRWbAQw",
           "title": "How to handle Node.js errors like a Pro?",
           "source": "YouTube",
+          "kind": "xem-them",
+          "minutes": 12.7,
           "why": "Xử lý lỗi tập trung, thoát process an toàn, tự định nghĩa lớp lỗi. Video dùng Express, nhưng ý tưởng y hệt khi làm với Hono."
         }
       ],
@@ -237,13 +285,29 @@ export const week1: Week = {
           "id": "iYM2zFP3Zn0",
           "title": "HTTP Crash Course & Exploration",
           "source": "Traversy Media",
-          "why": "Vòng request/response, method, header, body, mã trạng thái. Có phần demo bằng Postman và Express."
+          "kind": "giai-thich",
+          "minutes": 9.3,
+          "start": 0,
+          "end": 556,
+          "why": "Đoạn đầu: vòng request và response, HTTP không lưu trạng thái, HTTPS, các method và header."
         },
         {
           "id": "nb0xQUcxVj4",
           "title": "Every HTTP Status Code Explained in 8 Minutes",
           "source": "YouTube",
+          "kind": "giai-thich",
+          "minutes": 8.5,
           "why": "Đi lần lượt 200, 201, 204, 400, 401, 403, 404, 405, 409, 422, 429, 500, 502. Hợp để ôn nhanh."
+        },
+        {
+          "id": "iYM2zFP3Zn0",
+          "title": "HTTP Crash Course & Exploration",
+          "source": "Traversy Media",
+          "kind": "xem-them",
+          "minutes": 25.7,
+          "start": 766,
+          "end": 2310,
+          "why": "Phần demo: xem request trong tab Network và Postman, rồi dựng server Express trả đúng mã trạng thái."
         }
       ],
       "videoNote": null
@@ -256,16 +320,28 @@ export const week1: Week = {
       "lead": "Mọi dữ liệu từ bên ngoài đều không đáng tin. Parse nó một lần ngay ở cửa vào thành giá trị có kiểu rõ ràng, hoặc từ chối nó. Phần còn lại của code tin vào kiểu đó.",
       "videos": [
         {
-          "id": "IcyjtsAdKRs",
-          "title": "Zod Validation Tutorial for Beginners",
-          "source": "YouTube, khoảng 40 phút",
-          "why": "Schema, parse, thông báo lỗi tuỳ chỉnh, object lồng nhau. Video có thể dùng cú pháp zod 3, xem ghi chú bên dưới."
+          "id": "9UVPk0Ulm6U",
+          "title": "Zod Makes TypeScript Even Better",
+          "source": "Web Dev Simplified",
+          "kind": "giai-thich",
+          "minutes": 7.2,
+          "why": "Bảy phút: vì sao kiểu TypeScript không kiểm được dữ liệu lúc chạy, và zod lấp chỗ đó thế nào. Video dùng zod 3, xem ghi chú bên dưới."
         },
         {
           "id": "XELUwKDdy7k",
           "title": "Zod v4 is Out… These Features are a Game Changer!",
           "source": "YouTube",
+          "kind": "giai-thich",
+          "minutes": 9.9,
           "why": "Những gì đổi ở zod 4, bản bạn đang dùng."
+        },
+        {
+          "id": "IcyjtsAdKRs",
+          "title": "Zod Validation Tutorial for Beginners",
+          "source": "YouTube, khoảng 40 phút",
+          "kind": "xem-them",
+          "minutes": 48.6,
+          "why": "Schema, parse, thông báo lỗi tuỳ chỉnh, object lồng nhau. Video có thể dùng cú pháp zod 3, xem ghi chú bên dưới."
         }
       ],
       "videoNote": "Video zod 3 viết <code>z.string().email()</code>, <code>z.string().uuid()</code>. Ở zod 4 nên viết <code>z.email()</code>, <code>z.uuid()</code>, <code>z.iso.date()</code>, và import bằng <code>import * as z from 'zod'</code>."
@@ -281,18 +357,26 @@ export const week1: Week = {
           "id": "1XyL9cbFooE",
           "title": "You Should Drop Express and Try Hono",
           "source": "Syntax",
-          "why": "Vì sao Hono khác Express: chuẩn Web, chạy nhiều runtime, kiểu TypeScript tốt. Dạng trò chuyện, hợp để luyện nghe."
+          "kind": "giai-thich",
+          "minutes": 6.6,
+          "start": 242,
+          "end": 640,
+          "why": "Đoạn vì sao nên thử Hono: khai báo route quen thuộc, chạy trên mọi runtime, helper và middleware. Dạng trò chuyện, hợp để luyện nghe."
         },
         {
           "id": "IkrP0FtLR38",
           "title": "Hono.js Basic Routing Tutorial",
           "source": "YouTube",
+          "kind": "giai-thich",
+          "minutes": 8.9,
           "why": "GET, POST, PUT, DELETE với ví dụ ngắn. Gần với bài luyện API sách."
         },
         {
           "id": "AILhb53OhTg",
           "title": "Honc Out #5: All About Hono Validation Middleware",
           "source": "YouTube",
+          "kind": "xem-them",
+          "minutes": 27.8,
           "why": "Middleware validate input trong Hono. Xem sau khi đã tự làm bài Thứ Năm, để so cách làm."
         }
       ],
@@ -306,16 +390,42 @@ export const week1: Week = {
       "lead": "Rủi ro lớn nhất của sản phẩm mới thường không phải \"có làm được không\", mà là \"có ai cần đến mức trả tiền không\". Hai tuần nói chuyện với 10 giáo viên rẻ hơn nhiều so với ba tháng xây một công cụ không ai dùng.",
       "videos": [
         {
-          "id": "FG1Fa-t4AEQ",
-          "title": "The big mistakes of customer conversations",
-          "source": "Rob Fitzpatrick, tác giả The Mom Test",
-          "why": "Những lỗi lớn khi nói chuyện với khách hàng và cách sửa. Xem trước khi soạn câu hỏi phỏng vấn."
+          "id": "MT4Ig2uqjTc",
+          "title": "How to Talk to Users",
+          "source": "Eric Migicovsky, Y Combinator",
+          "kind": "giai-thich",
+          "minutes": 3.2,
+          "start": 163,
+          "end": 356,
+          "why": "Ba lỗi hay gặp nhất khi hỏi khách hàng, lấy từ sách The Mom Test: hỏi về đời họ chứ không về ý tưởng của bạn, hỏi chuyện đã xảy ra chứ không hỏi giả định, và nghe nhiều hơn nói."
+        },
+        {
+          "id": "z1iF1c8w5Lg",
+          "title": "How To Talk To Users",
+          "source": "Gustaf Alströmer, Y Combinator Startup School",
+          "kind": "giai-thich",
+          "minutes": 4.9,
+          "start": 582,
+          "end": 877,
+          "why": "Đoạn hỏi tiếp thế nào sau câu trả lời đầu, và những câu không nên hỏi vì chỉ nhận về lời khen."
         },
         {
           "id": "OBac5a8rDbY",
           "title": "How to do customer interviews?",
           "source": "Rob Fitzpatrick",
-          "why": "Nên hỏi gì ở từng giai đoạn của sản phẩm."
+          "kind": "xem-them",
+          "minutes": 13.1,
+          "start": 2358,
+          "end": 3145,
+          "why": "Đoạn Rob Fitzpatrick nói về sách The Mom Test: cách đặt câu hỏi, cách kiểm chứng ý tưởng, và vì sao nên nghe lại bản ghi phỏng vấn."
+        },
+        {
+          "id": "FG1Fa-t4AEQ",
+          "title": "The big mistakes of customer conversations",
+          "source": "Rob Fitzpatrick, tác giả The Mom Test",
+          "kind": "xem-them",
+          "minutes": 67.1,
+          "why": "Những lỗi lớn khi nói chuyện với khách hàng và cách sửa. Xem trước khi soạn câu hỏi phỏng vấn."
         }
       ],
       "videoNote": null
