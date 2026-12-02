@@ -1,6 +1,6 @@
 :root {
   /* Vở ô ly: giấy kẻ ô, mực tím, bút đỏ của giáo viên.
-     Bố cục: mục lục cố định bên trái, trang vở một cột ~68ch có lề đỏ. */
+     Bố cục: mục lục cố định bên trái, trang vở có lề đỏ; chữ một cột ~68ch, code và bảng rộng hết trang. */
   --paper: #F6F7FB;
   --grid: #DFE5F2;
   --ink: #1F2347;
@@ -83,7 +83,7 @@ a { color: var(--purple); }
 /* Trang vở */
 main { padding: 40px clamp(16px, 4vw, 56px) 80px; }
 .page {
-  max-width: 860px; margin: 0 auto; background: var(--sheet);
+  max-width: 1180px; margin: 0 auto; background: var(--sheet);
   border: 1px solid var(--grid); border-radius: 4px;
   padding: 44px clamp(20px, 5vw, 64px) 56px clamp(36px, 7vw, 92px);
   position: relative;
@@ -96,6 +96,8 @@ main { padding: 40px clamp(16px, 4vw, 56px) 80px; }
 .view > *, .body > * { max-width: min(68ch, 100%); }
 .lead, .body p, .body li { overflow-wrap: anywhere; }
 .view > .player { max-width: 100%; }
+/* Code, bảng, hình, video cần bề ngang: cho chiếm hết trang, chữ vẫn giữ 68ch cho dễ đọc. */
+.view > .body, .body > pre, .body > .tbl, .body > table, .body > figure { max-width: 100%; }
 
 h1 { overflow-wrap: anywhere; font-weight: 800; font-size: clamp(28px, 4vw, 38px); line-height: 1.15; margin: 0 0 12px; text-wrap: balance; letter-spacing: -0.01em; }
 h2 { font-weight: 700; font-size: 23px; line-height: 1.3; margin: 44px 0 10px; text-wrap: balance; }
