@@ -2,11 +2,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { markComments, quizzes, weeks } from './content';
+import { markComments, units } from './content';
 
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '_').trim();
 
-describe.each(weeks.map((w) => [w.number, w] as const))('tuần %i', (_n, week) => {
+describe.each(units.map((u) => [u.label, u] as const))('%s', (_label, unit) => {
+  const { week } = unit;
   test('có đúng 8 chủ đề, slug không trùng', () => {
     const slugs = week.topics.map((t) => t.slug);
     expect(slugs).toHaveLength(8);
@@ -16,7 +17,7 @@ describe.each(weeks.map((w) => [w.number, w] as const))('tuần %i', (_n, week) 
   test.each(week.topics.map((t) => [t.slug, t] as const))(
     'chủ đề %s có file nội dung và video hợp lệ',
     (slug, topic) => {
-      const file = path.join(process.cwd(), 'src', 'content', `week-${week.number}`, `${slug}.html`);
+      const file = path.join(process.cwd(), 'src', 'content', unit.dir, `${slug}.html`);
       expect(existsSync(file)).toBe(true);
       expect(topic.videos.length).toBeGreaterThan(0);
       for (const v of topic.videos) expect(v.id).toMatch(/^[\w-]{11}$/);
@@ -49,7 +50,7 @@ describe.each(weeks.map((w) => [w.number, w] as const))('tuần %i', (_n, week) 
   // Khung bài chuẩn (xem README, mục "Khung một chủ đề"): mọi chủ đề phải đủ các phần.
   test.each(week.topics.map((t) => [t.slug] as const))('chủ đề %s theo đúng khung bài', (slug) => {
     const html = readFileSync(
-      path.join(process.cwd(), 'src', 'content', `week-${week.number}`, `${slug}.html`),
+      path.join(process.cwd(), 'src', 'content', unit.dir, `${slug}.html`),
       'utf8',
     );
     expect(html.indexOf('class="tldr"'), 'Trong một câu phải đứng đầu').toBe(5);
@@ -75,11 +76,11 @@ describe.each(weeks.map((w) => [w.number, w] as const))('tuần %i', (_n, week) 
   // Trắc nghiệm: mỗi chủ đề ít nhất 5 câu, đáp án không trùng, có giải thích.
   test('trắc nghiệm chỉ trỏ tới chủ đề có thật', () => {
     const slugs = week.topics.map((t) => t.slug).sort();
-    expect(Object.keys(quizzes[week.number] ?? {}).sort()).toEqual(slugs);
+    expect(Object.keys(unit.quiz).sort()).toEqual(slugs);
   });
 
   test.each(week.topics.map((t) => [t.slug] as const))('trắc nghiệm của %s đủ câu và hợp lệ', (slug) => {
-    const qs = quizzes[week.number][slug];
+    const qs = unit.quiz[slug];
     expect(qs.length).toBeGreaterThanOrEqual(5);
     expect(new Set(qs.map((q) => text(q.q))).size, 'câu hỏi trùng nhau').toBe(qs.length);
     let longest = 0;

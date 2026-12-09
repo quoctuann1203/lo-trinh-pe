@@ -1,0 +1,134 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Số trong JavaScript là <strong>số thực dấu phẩy động 64 bit</strong>: tính số nguyên thì chính xác (tới khoảng 9 triệu tỉ), tính số lẻ thập phân thì sai số nhỏ. Vì vậy tiền phải lưu và tính bằng <strong>số nguyên đồng</strong>. Chuỗi thì không sửa được và có thể trông giống nhau mà khác byte. Ngày giờ thì luôn hỏi: thời điểm này ở múi giờ nào?</p>
+<p>Hình dung chia 1 cái bánh cho 3 người bằng thước kẻ chia vạch milimét: mỗi phần 333 mm, còn dư 1 mm. Máy tính chia 0.1 bằng "thước" nhị phân cũng gặp đúng chuyện đó: 0.1 không có vạch chính xác, chỉ có vạch gần đúng nhất.</p>
+</div>
+
+<h2>Vì sao phải cẩn thận với số, chuỗi và ngày</h2>
+<p>Ba loại dữ liệu này là nơi phần mềm thu học phí sai mà không ai thấy cho tới khi phụ huynh gọi điện:</p>
+<pre><code>0.1 + 0.2;                           // 0.30000000000000004
+1.005.toFixed(2);                    // "1.00", không phải "1.01"
+'Việt' === 'Việt';                   // có thể là false: một chữ gõ trên Mac, một chữ trên Windows
+new Date('2026-12-01').getDate();    // 1 ở Hà Nội, 30 ở New York</code></pre>
+<p>Không dòng nào ném lỗi. Chúng chỉ lặng lẽ ra kết quả sai.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Dấu phẩy động (floating point)</dt><dd>Cách lưu số thực bằng nhị phân theo chuẩn IEEE 754. Nhiều số thập phân như 0.1 chỉ lưu được gần đúng.</dd>
+<dt><code>Number.MAX_SAFE_INTEGER</code></dt><dd><code>9007199254740991</code> (2<sup>53</sup> − 1). Số nguyên tới đây được biểu diễn chính xác; vượt qua thì bắt đầu mất.</dd>
+<dt>Đơn vị nhỏ nhất (minor unit)</dt><dd>Lưu tiền theo đơn vị không còn lẻ: đồng với VND, cent với USD. Mọi phép tính trên số nguyên.</dd>
+<dt><code>BigInt</code></dt><dd>Kiểu số nguyên không giới hạn độ lớn, viết có chữ <code>n</code>: <code>10n</code>. Không trộn được với number trong một phép toán.</dd>
+<dt>Unicode normalization</dt><dd>Một chữ có dấu có thể lưu thành một ký tự (NFC) hoặc chữ gốc cộng dấu (NFD). <code>normalize('NFC')</code> đưa về một dạng.</dd>
+<dt>Epoch</dt><dd>Mốc 00:00 ngày 1/1/1970 UTC. <code>Date</code> thực chất chỉ lưu số mili-giây tính từ mốc này.</dd>
+<dt>UTC</dt><dd>Giờ chuẩn quốc tế, không có múi giờ. Việt Nam là UTC+7 và không đổi giờ theo mùa.</dd>
+<dt>ISO 8601</dt><dd>Định dạng ngày giờ chuẩn: <code>2026-12-01T08:30:00Z</code>. Chữ <code>Z</code> nghĩa là UTC.</dd>
+</dl>
+
+<h2>Một số được lưu và làm tròn thế nào</h2>
+<ol class="steps">
+<li><strong>Mọi number là số thực 64 bit</strong>, kể cả <code>8</code>. JavaScript không có kiểu int riêng (trừ BigInt).</li>
+<li><strong>Số nguyên tới 2<sup>53</sup></strong> lưu chính xác. Học phí cả đời một trường cũng không chạm tới mức này.</li>
+<li><strong>Số thập phân</strong> được đổi sang nhị phân. 0.1 trong nhị phân là một chuỗi lặp vô hạn, bị cắt ở 52 bit, nên chỉ gần đúng.</li>
+<li><strong>Cộng hai số gần đúng</strong> cộng luôn hai sai số. Khi in ra, JavaScript in số ngắn nhất đại diện được giá trị đó: <code>0.30000000000000004</code>.</li>
+<li><strong>Làm tròn để hiển thị</strong> bằng <code>toFixed</code> cũng làm tròn trên giá trị gần đúng, nên <code>1.005</code> (thật ra lưu thành 1.00499999...) ra <code>"1.00"</code>.</li>
+</ol>
+
+<h2>Quy tắc cho tiền</h2>
+<ul>
+<li><strong>Lưu và tính bằng số nguyên đồng.</strong> <code>800000</code>, không phải <code>800.000</code> hay <code>0.8</code> triệu.</li>
+<li><strong>Có phép chia hay phần trăm thì làm tròn ngay</strong> về số nguyên, và ghi rõ quy tắc: <code>Math.round</code> (làm tròn nửa lên), hay luôn làm tròn xuống có lợi cho phụ huynh.</li>
+<li><strong>Chia tiền thành nhiều kỳ thì dồn phần dư vào một kỳ</strong>, để tổng các kỳ đúng bằng tổng ban đầu.</li>
+<li><strong>Chỉ định dạng lúc hiển thị</strong>: <code>new Intl.NumberFormat('vi-VN').format(1500000)</code> ra <code>"1.500.000"</code>. Đừng lưu chuỗi đã định dạng rồi đọc lại: <code>Number("1.500.000")</code> là <code>NaN</code>.</li>
+</ul>
+<pre><code>function chiaKy(tong, soKy) {
+  const moiKy = Math.floor(tong / soKy);
+  const du = tong - moiKy * soKy;
+  return Array.from({ length: soKy }, (_, i) =&gt; (i === 0 ? moiKy + du : moiKy));
+}
+chiaKy(1000000, 3);   // [ 333334, 333333, 333333 ], cộng lại đúng 1000000</code></pre>
+
+<h2>Chuỗi: không sửa được, và chữ Việt có hai cách lưu</h2>
+<p>Chuỗi là primitive, không sửa tại chỗ được. Mọi method như <code>toUpperCase</code>, <code>replace</code>, <code>trim</code> đều trả chuỗi mới. Trong ES module, gán <code>s[0] = 'X'</code> còn ném <code>TypeError</code>.</p>
+<p>Chữ "ệ" có thể lưu thành một ký tự Unicode (dạng NFC), hoặc thành "e" cộng hai dấu riêng (dạng NFD). Hai chuỗi trông y hệt nhau trên màn hình nhưng <code>===</code> trả false, và tìm kiếm tên học sinh sẽ trượt. Chuẩn hoá về NFC trước khi lưu hoặc so sánh. Sắp xếp tên tiếng Việt thì dùng <code>localeCompare(b, 'vi')</code>, vì sort mặc định so theo mã Unicode và đẩy "Ánh", "Đức" xuống cuối.</p>
+
+<h2>Ngày giờ: <code>Date</code> chỉ là một con số</h2>
+<p><code>Date</code> lưu đúng một thứ: số mili-giây từ epoch, theo UTC. Múi giờ chỉ xuất hiện khi bạn <strong>tạo</strong> Date từ chuỗi, hoặc khi bạn <strong>đọc</strong> ra ngày, giờ, tháng.</p>
+<div class="tbl"><table>
+<thead><tr><th>Viết</th><th>Hiểu là</th><th>Bẫy</th></tr></thead>
+<tbody>
+<tr><td><code>new Date('2026-12-01')</code></td><td>00:00 UTC</td><td>Ở New York, <code>getDate()</code> ra 30 (tháng 11)</td></tr>
+<tr><td><code>new Date('2026-12-01T00:00')</code></td><td>00:00 giờ máy đang chạy</td><td>Server ở múi khác cho ra thời điểm khác</td></tr>
+<tr><td><code>new Date(2026, 11, 1)</code></td><td>1/12/2026, giờ máy</td><td>Tháng tính từ 0: 11 là tháng 12</td></tr>
+<tr><td><code>new Date('2026-12-01T08:00:00+07:00')</code></td><td>Đúng một thời điểm</td><td>Cách viết an toàn khi có giờ</td></tr>
+</tbody>
+</table></div>
+<p>Quy tắc: lưu <strong>thời điểm</strong> (lúc phụ huynh chuyển khoản) theo UTC, hiển thị theo <code>Asia/Ho_Chi_Minh</code>. Còn khái niệm theo lịch như "học phí tháng 12/2026" thì không phải thời điểm, lưu thành chuỗi <code>'2026-12'</code>, đừng ép nó thành một <code>Date</code>.</p>
+
+<h2>Làm thử: đoán trước rồi chạy</h2>
+<p>Tạo <code>so.mjs</code>, ghi dự đoán, rồi chạy bằng <code>TZ=Asia/Ho_Chi_Minh node so.mjs</code>. Biến môi trường <code>TZ</code> chọn múi giờ cho process Node.</p>
+<pre><code>console.log(0.1 + 0.2 === 0.3, (0.1 * 10 + 0.2 * 10) / 10 === 0.3);
+console.log(Number.MAX_SAFE_INTEGER + 2);
+console.log((1.005).toFixed(2), Math.round(2.5), Math.round(-2.5));
+console.log(Math.round(850000 * 15 / 100), Math.round(333333 * 10 / 100));
+
+const a = 'Việt'.normalize('NFC');
+const b = 'Việt'.normalize('NFD');
+console.log(a.length, b.length, a === b, a === b.normalize('NFC'));
+console.log(['Đức', 'Bình', 'Ánh', 'An'].toSorted());
+console.log(['Đức', 'Bình', 'Ánh', 'An'].toSorted((x, y) =&gt; x.localeCompare(y, 'vi')));
+
+const d = new Date('2026-12-01');
+console.log(d.toISOString(), d.getDate(), d.getMonth());</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>false true
+9007199254740992
+1.00 3 -2
+127500 33333
+4 6 false true
+[ 'An', 'Bình', 'Ánh', 'Đức' ]
+[ 'An', 'Ánh', 'Bình', 'Đức' ]
+2026-12-01T00:00:00.000Z 1 11</code></pre>
+<p>Chạy lại dòng cuối với <code>TZ=America/New_York</code>: <code>getDate()</code> ra <code>30</code> và <code>getMonth()</code> ra <code>10</code>. Cùng một chuỗi, cùng một thời điểm, khác ngày lịch.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Từ tuần 3, PostgreSQL lưu tiền bằng cột số nguyên (<code>integer</code> hay <code>bigint</code>) và thời điểm bằng <code>timestamptz</code>. Phía JavaScript giữ đúng các quy tắc trên:</p>
+<pre><code>const hoaDon = {
+  thang: '2026-12',                       // tháng theo lịch: chuỗi
+  soTien: 800000,                          // đồng, số nguyên
+  daDongLuc: '2026-12-05T02:15:00.000Z',   // thời điểm: ISO UTC
+};
+
+const hienThi = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short',
+}).format(new Date(hoaDon.daDongLuc));     // "09:15 5/12/26"</code></pre>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"0.1 + 0.2 sai là lỗi của JavaScript."</span><span class="fix">Là đặc tính của số dấu phẩy động IEEE 754. Python, Java, C dùng double đều ra đúng con số đó.</span></p>
+<p><span class="wrong">"Cứ dùng toFixed(2) là làm tròn tiền đúng."</span><span class="fix">toFixed trả chuỗi và làm tròn trên giá trị đã sai số. Tính bằng số nguyên đơn vị nhỏ nhất.</span></p>
+<p><span class="wrong">"new Date('2026-12-01') là ngày 1/12 theo giờ của tôi."</span><span class="fix">Chuỗi chỉ có ngày được hiểu là 00:00 UTC. Ở múi giờ âm, nó là ngày 30/11.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Giảm 10% cho học phí 333.333 đồng. Lưu số tiền giảm là bao nhiêu?</summary><div><p><code>333333 * 10 / 100</code> là <code>33333.3</code>. Phải làm tròn về số nguyên theo quy tắc đã chốt, ví dụ <code>Math.round</code> ra <code>33333</code>, và dùng đúng quy tắc đó ở mọi chỗ.</p></div></details>
+<details><summary>Ô tìm kiếm gõ "Việt" mà không ra học sinh tên Việt có trong danh sách. Nghi ngờ đầu tiên?</summary><div><p>Hai chuỗi ở hai dạng Unicode khác nhau (NFC và NFD). Chuẩn hoá cả từ khoá lẫn dữ liệu bằng <code>normalize('NFC')</code> trước khi so.</p></div></details>
+<details><summary>Vì sao lưu "tháng học phí" thành <code>'2026-12'</code> mà không thành <code>new Date(2026, 11, 1)</code>?</summary><div><p>"Tháng 12" là khái niệm lịch, không phải một thời điểm. Ép thành Date là gắn nó với một múi giờ, và đọc ở múi khác có thể ra tháng 11.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Vì sao <code>0.1 + 0.2 !== 0.3</code>? Bạn xử lý tiền thế nào?</summary><div><p>Number là double IEEE 754; 0.1 và 0.2 không biểu diễn chính xác được trong nhị phân, cộng lại ra 0.30000000000000004. Với tiền, tôi lưu và tính bằng số nguyên của đơn vị nhỏ nhất, làm tròn ngay sau phép chia theo một quy tắc rõ ràng, và chỉ định dạng khi hiển thị. Cần số thập phân chính xác thì dùng thư viện decimal hoặc kiểu <code>numeric</code> ở database.</p></div></details>
+<details><summary>Bạn lưu ngày giờ thế nào trong một ứng dụng có người dùng ở nhiều múi giờ?</summary><div><p>Thời điểm lưu theo UTC (ISO có <code>Z</code>, hoặc <code>timestamptz</code> trong PostgreSQL), đổi sang múi giờ người xem khi hiển thị. Khái niệm theo lịch như ngày sinh hay tháng học phí thì lưu dạng ngày hoặc chuỗi, không gắn múi giờ.</p></div></details>
+<details><summary><code>MAX_SAFE_INTEGER</code> là gì, khi nào cần <code>BigInt</code>?</summary><div><p>Là 2<sup>53</sup> − 1, số nguyên lớn nhất mà number còn biểu diễn chính xác mọi số nguyên tới đó. Cần BigInt khi làm việc với id 64 bit từ database hay hệ thống khác, hoặc phép tính có thể vượt ngưỡng đó.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Number là số thực 64 bit: số nguyên chính xác, số lẻ thì gần đúng. Tiền tính bằng số nguyên đồng.</li>
+<li>Chuỗi không sửa được; chữ Việt cần <code>normalize('NFC')</code> trước khi so, <code>localeCompare(b, 'vi')</code> khi sắp xếp.</li>
+<li><code>Date</code> là một thời điểm UTC. Lưu thời điểm theo UTC, hiển thị theo <code>Asia/Ho_Chi_Minh</code>; tháng học phí lưu thành chuỗi.</li>
+</ol>
+</div>

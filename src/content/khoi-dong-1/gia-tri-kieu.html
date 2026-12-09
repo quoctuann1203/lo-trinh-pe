@@ -1,0 +1,139 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Mọi thứ trong JavaScript là một <strong>giá trị</strong>, và mỗi giá trị có đúng một <strong>kiểu</strong>: 7 kiểu nguyên thuỷ (number, string, boolean, undefined, null, bigint, symbol) và object. Biến không có kiểu, giá trị mới có.</p>
+<p>Hình dung tủ đựng hồ sơ: mỗi ngăn (biến) chứa được bất cứ thứ gì, hôm nay là tờ giấy ghi số 8, mai là tờ ghi chữ "tám". JavaScript không cấm bạn đổi, nên chính bạn phải biết trong ngăn đang có gì trước khi đem ra cộng trừ.</p>
+</div>
+
+<h2>Vì sao phải hiểu kiểu</h2>
+<p>Dữ liệu từ form, từ URL, từ file CSV đều tới tay bạn dưới dạng <strong>chuỗi</strong>. Giáo viên nhập số buổi là 8, nhưng server nhận <code>"8"</code>. Không để ý kiểu thì phép tính sai mà không có lỗi nào hiện ra:</p>
+<pre><code>const soBuoi = req.query.soBuoi;     // "8", không phải 8
+const tongBuoi = soBuoi + 1;         // "81": phép + nối chuỗi
+const conLai = soBuoi - 1;           // 7: phép - đổi chuỗi sang số
+console.log(tongBuoi, conLai);       // 81 7</code></pre>
+<p>Hai dòng nhìn giống hệt nhau, một dòng đúng một dòng sai. JavaScript không báo lỗi vì nó đã tự <strong>đổi kiểu</strong> theo quy tắc của nó. Bài này giúp bạn đọc được quy tắc đó.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Giá trị</dt><dd>Một mẩu dữ liệu cụ thể: <code>8</code>, <code>"Lan"</code>, <code>true</code>, một object.</dd>
+<dt>Kiểu nguyên thuỷ (primitive)</dt><dd>Giá trị đơn, không có thuộc tính riêng và không sửa được: number, string, boolean, undefined, null, bigint, symbol.</dd>
+<dt>Object</dt><dd>Mọi thứ còn lại: object thường, mảng, hàm, Date, Map. Có thuộc tính và sửa được.</dd>
+<dt><code>typeof</code></dt><dd>Toán tử trả về tên kiểu dưới dạng chuỗi, ví dụ <code>typeof 8</code> là <code>"number"</code>.</dd>
+<dt>Ép kiểu ngầm (coercion)</dt><dd>JavaScript tự đổi giá trị sang kiểu khác khi phép toán cần, ví dụ <code>"5" - 1</code> đổi <code>"5"</code> thành số.</dd>
+<dt>Falsy</dt><dd>Giá trị bị coi là <code>false</code> trong <code>if</code>. Chỉ có 8 giá trị: <code>false</code>, <code>0</code>, <code>-0</code>, <code>0n</code>, <code>""</code>, <code>null</code>, <code>undefined</code>, <code>NaN</code>.</dd>
+<dt>Truthy</dt><dd>Mọi giá trị không falsy, kể cả <code>"0"</code>, <code>"false"</code>, <code>[]</code> và <code>{}</code>.</dd>
+<dt><code>NaN</code></dt><dd>"Not a Number": kết quả của phép tính số không có nghĩa, như <code>Number("abc")</code>. Kiểu của nó vẫn là number.</dd>
+</dl>
+
+<h2>JavaScript quyết định kiểu thế nào</h2>
+<ol class="steps">
+<li><strong>Giá trị mang kiểu, biến thì không.</strong> <code>let x = 8; x = "tám";</code> là hợp lệ. Hỏi kiểu là hỏi giá trị đang nằm trong biến.</li>
+<li><strong>Mỗi phép toán cần một kiểu.</strong> Phép <code>-</code>, <code>*</code>, <code>/</code> cần số. Phép <code>+</code> cần số, <em>trừ khi</em> một bên là chuỗi thì nó nối chuỗi. <code>if</code> cần boolean.</li>
+<li><strong>Kiểu không khớp thì JavaScript tự đổi</strong>: sang số bằng quy tắc của <code>Number()</code>, sang chuỗi bằng <code>String()</code>, sang boolean theo bảng falsy ở trên.</li>
+<li><strong>Đổi không được thì ra giá trị "hỏng"</strong> chứ không ném lỗi: <code>NaN</code> cho số, <code>"[object Object]"</code> cho chuỗi.</li>
+</ol>
+
+<h2>Bảng 8 kiểu và <code>typeof</code></h2>
+<div class="tbl"><table>
+<thead><tr><th>Kiểu</th><th>Ví dụ</th><th><code>typeof</code> trả về</th></tr></thead>
+<tbody>
+<tr><td>number</td><td><code>8</code>, <code>1.5</code>, <code>NaN</code>, <code>Infinity</code></td><td><code>"number"</code></td></tr>
+<tr><td>string</td><td><code>"Lan"</code>, <code>'8'</code>, <code>`Lớp ${ten}`</code></td><td><code>"string"</code></td></tr>
+<tr><td>boolean</td><td><code>true</code>, <code>false</code></td><td><code>"boolean"</code></td></tr>
+<tr><td>undefined</td><td>biến chưa gán, thuộc tính không có</td><td><code>"undefined"</code></td></tr>
+<tr><td>null</td><td><code>null</code>: cố ý "không có gì"</td><td><code>"object"</code> (lỗi lịch sử, giữ lại để không làm hỏng web cũ)</td></tr>
+<tr><td>bigint</td><td><code>9007199254740993n</code></td><td><code>"bigint"</code></td></tr>
+<tr><td>symbol</td><td><code>Symbol('id')</code></td><td><code>"symbol"</code></td></tr>
+<tr><td>object</td><td><code>{}</code>, <code>[]</code>, <code>new Date()</code></td><td><code>"object"</code>, riêng hàm là <code>"function"</code></td></tr>
+</tbody>
+</table></div>
+<p>Vì <code>typeof null</code> và <code>typeof []</code> đều là <code>"object"</code>, kiểm mảng dùng <code>Array.isArray(x)</code>, kiểm null dùng <code>x === null</code>.</p>
+
+<h2><code>==</code> và <code>===</code></h2>
+<p><code>===</code> (so sánh nghiêm ngặt) trả <code>true</code> khi cùng kiểu và cùng giá trị, không đổi kiểu gì cả. <code>==</code> đổi kiểu trước rồi mới so, theo một bảng quy tắc dài mà ít ai nhớ hết:</p>
+<pre><code>"8" == 8            // true: "8" bị đổi thành 8
+"8" === 8           // false: khác kiểu
+"" == 0             // true
+null == undefined   // true
+null == 0           // false, dù null đổi sang số là 0
+[] == false         // true: [] → "" → 0, false → 0
+NaN === NaN         // false: NaN không bằng chính nó</code></pre>
+<p>Quy tắc dùng hằng ngày: <strong>luôn dùng <code>===</code> và <code>!==</code></strong>. Muốn so dữ liệu từ form với số thì đổi kiểu tường minh trước: <code>Number(soBuoi) === 8</code>. Kiểm <code>NaN</code> dùng <code>Number.isNaN(x)</code>.</p>
+
+<h2>Đổi kiểu tường minh</h2>
+<div class="tbl"><table>
+<thead><tr><th>Viết</th><th>Kết quả</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td><code>Number("12")</code></td><td><code>12</code></td><td>Cả chuỗi phải là số</td></tr>
+<tr><td><code>Number(" 12 ")</code></td><td><code>12</code></td><td>Bỏ khoảng trắng hai đầu</td></tr>
+<tr><td><code>Number("")</code></td><td><code>0</code></td><td>Ô trống thành 0: cẩn thận với form</td></tr>
+<tr><td><code>Number("12abc")</code></td><td><code>NaN</code></td><td></td></tr>
+<tr><td><code>parseInt("12abc", 10)</code></td><td><code>12</code></td><td>Đọc tới khi gặp ký tự không phải số</td></tr>
+<tr><td><code>String(8)</code></td><td><code>"8"</code></td><td></td></tr>
+<tr><td><code>Boolean("0")</code></td><td><code>true</code></td><td>Chuỗi không rỗng là truthy</td></tr>
+</tbody>
+</table></div>
+
+<h2>Làm thử: đoán trước rồi chạy</h2>
+<p>Tạo file <code>kieu.mjs</code>. Trước khi chạy, ghi dự đoán của từng dòng vào <code>notes/k1.md</code>. Rồi chạy <code>node kieu.mjs</code> và so.</p>
+<pre><code>console.log(typeof "8", typeof 8, typeof null, typeof [], typeof (() =&gt; 1));
+console.log("5" + 1, "5" - 1, "5" * "2", true + 1);
+console.log("" == 0, "0" == false, null == undefined, null === undefined);
+console.log(Number(""), Number("8 buổi"), parseInt("8 buổi", 10));
+if ("0") console.log('"0" là truthy');
+if ([]) console.log('[] là truthy');
+console.log(0.5 + "", [1, 2] + "", {} + "");</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>string number object object function
+51 4 10 2
+true true true false
+0 NaN 8
+"0" là truthy
+[] là truthy
+0.5 1,2 [object Object]</code></pre>
+<p>Dòng nào bạn đoán sai, ghi lại quy tắc nào ở bảng trên giải thích nó.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Ở tuần 1 bạn sẽ học zod để kiểm và đổi kiểu dữ liệu ngay khi nó vào server. Trước khi có zod, viết tay cho một ô số buổi:</p>
+<pre><code>function docSoBuoi(raw) {
+  const n = Number(raw);
+  if (raw === '' || !Number.isInteger(n) || n &lt;= 0) {
+    throw new Error(`Số buổi không hợp lệ: ${JSON.stringify(raw)}`);
+  }
+  return n;
+}
+
+docSoBuoi('8');    // 8
+docSoBuoi('');     // lỗi, thay vì lặng lẽ thành 0
+docSoBuoi('8.5');  // lỗi</code></pre>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Biến <code>x</code> có kiểu number."</span><span class="fix">Giá trị trong x có kiểu number. Biến JS không gắn kiểu, gán lại chuỗi là được.</span></p>
+<p><span class="wrong">"<code>typeof null</code> là <code>"null"</code>."</span><span class="fix">Là "object", một lỗi từ phiên bản đầu tiên. Kiểm null bằng x === null.</span></p>
+<p><span class="wrong">"Chuỗi <code>"0"</code> là falsy vì nó là số 0."</span><span class="fix">Chuỗi không rỗng nào cũng truthy. Chỉ chuỗi rỗng "" là falsy.</span></p>
+<p><span class="wrong">"<code>==</code> nhanh hơn nên dùng cho tiện."</span><span class="fix">Dùng ===. Lý do là đúng nghĩa, không phải tốc độ.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Vì sao <code>"5" + 1</code> ra <code>"51"</code> còn <code>"5" - 1</code> ra <code>4</code>?</summary><div><p>Phép <code>+</code> có hai nghĩa: cộng số và nối chuỗi. Có một bên là chuỗi thì nó nối chuỗi. Phép <code>-</code> chỉ có nghĩa với số, nên <code>"5"</code> bị đổi thành <code>5</code>.</p></div></details>
+<details><summary>Ô "số buổi" để trống, <code>Number(raw)</code> trả gì, và vì sao nguy hiểm?</summary><div><p>Trả <code>0</code>, một số hợp lệ. Code phía sau sẽ tính học phí 0 đồng mà không có lỗi nào. Phải kiểm chuỗi rỗng riêng.</p></div></details>
+<details><summary>Làm sao biết một giá trị là mảng?</summary><div><p><code>Array.isArray(x)</code>. <code>typeof</code> của mảng là <code>"object"</code>, không phân biệt được với object thường.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>JavaScript có những kiểu dữ liệu nào?</summary><div><p>Bảy kiểu nguyên thuỷ: number, string, boolean, undefined, null, bigint, symbol. Và object, gồm cả mảng, hàm, Date. Nguyên thuỷ không sửa được và được chép theo giá trị; object sửa được và được truyền qua tham chiếu.</p></div></details>
+<details><summary><code>==</code> và <code>===</code> khác nhau thế nào? Bạn dùng cái nào?</summary><div><p><code>===</code> so cả kiểu lẫn giá trị, không đổi kiểu. <code>==</code> đổi kiểu trước khi so, nên <code>"" == 0</code> là true. Tôi dùng <code>===</code> và đổi kiểu tường minh khi cần. Ngoại lệ một số đội chấp nhận là <code>x == null</code> để bắt cả null lẫn undefined.</p></div></details>
+<details><summary><code>null</code> và <code>undefined</code> khác gì?</summary><div><p><code>undefined</code> là "chưa có giá trị": biến chưa gán, thuộc tính không tồn tại, hàm không return. <code>null</code> là giá trị lập trình viên cố ý đặt để nói "không có gì". JSON có <code>null</code> nhưng không có <code>undefined</code>.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Giá trị mang kiểu, biến thì không. Có 7 kiểu nguyên thuỷ và object.</li>
+<li>Dữ liệu từ bên ngoài là chuỗi. Đổi kiểu tường minh bằng <code>Number()</code> rồi kiểm, đừng để phép toán tự đổi.</li>
+<li>Luôn dùng <code>===</code>. Nhớ 8 giá trị falsy; mọi thứ khác, kể cả <code>"0"</code> và <code>[]</code>, là truthy.</li>
+</ol>
+</div>

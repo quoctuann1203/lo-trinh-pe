@@ -1,0 +1,125 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Closure</strong> là một hàm cùng với các biến của scope nơi nó được tạo ra. Hàm bên ngoài chạy xong từ lâu, nhưng hàm bên trong vẫn đọc và sửa được những biến đó, vì nó mang chúng theo.</p>
+<p>Hình dung học sinh chuyển trường mang theo sổ liên lạc. Trường cũ đã đóng cửa, nhưng mỗi lần cần, em vẫn mở sổ ra đọc được điểm cũ và ghi thêm vào. Mỗi em có một cuốn sổ riêng, không ai đọc được sổ của em khác.</p>
+</div>
+
+<h2>Vì sao cần closure</h2>
+<p>Bạn muốn một bộ đếm số hoá đơn đã tạo. Cách dễ nhất là biến toàn cục, và ai cũng sửa được nó:</p>
+<pre><code>let dem = 0;
+function taoMa() { dem++; return `HD-${dem}`; }
+
+// ở một file khác, vô tình:
+dem = 0;   // từ giờ mã hoá đơn bị trùng</code></pre>
+<p>Closure cho bạn trạng thái <strong>riêng</strong>: chỉ hàm được trao mới đụng tới được. Đây cũng là cách viết middleware có tham số, hàm tạo theo cấu hình, và là thứ đứng sau lỗi "vòng lặp in ra 3, 3, 3" ở bài 2.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Closure</dt><dd>Hàm cộng với các biến bên ngoài mà nó tham chiếu tới, được giữ sống cùng hàm.</dd>
+<dt>Lexical environment</dt><dd>Bảng các biến của một scope ở một lần chạy cụ thể. Mỗi lần gọi hàm tạo một bảng mới.</dd>
+<dt>Factory</dt><dd>Hàm tạo và trả về hàm hoặc object khác, thường dùng closure để cấu hình chúng.</dd>
+<dt>Trạng thái riêng (private state)</dt><dd>Biến chỉ những hàm được trả về mới chạm tới, code bên ngoài không đọc hay sửa trực tiếp được.</dd>
+<dt>Garbage collection</dt><dd>Node tự giải phóng bộ nhớ của giá trị không còn ai tham chiếu tới. Biến bị closure giữ thì chưa được giải phóng.</dd>
+</dl>
+
+<h2>Closure hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Gọi hàm ngoài</strong>: JavaScript tạo một bảng biến mới cho lần gọi đó (lexical environment), chứa tham số và biến cục bộ.</li>
+<li><strong>Hàm trong được tạo</strong> giữ một tham chiếu tới bảng biến đó.</li>
+<li><strong>Hàm ngoài return</strong>: bình thường bảng biến bị bỏ. Nhưng hàm trong vẫn tham chiếu tới nó, nên nó còn sống.</li>
+<li><strong>Gọi hàm trong</strong>: khi tìm biến, nó đi theo scope chain vào đúng bảng biến đó và đọc hay sửa giá trị hiện tại.</li>
+<li><strong>Gọi hàm ngoài lần nữa</strong> tạo bảng biến mới. Hai hàm trong của hai lần gọi không dùng chung gì.</li>
+</ol>
+<pre><code>function makeCounter() {
+  let dem = 0;                 // nằm trong bảng biến của lần gọi này
+  return () =&gt; ++dem;          // hàm trong giữ tham chiếu tới bảng đó
+}
+
+const demHoaDon = makeCounter();
+const demPhieuThu = makeCounter();
+demHoaDon(); demHoaDon();
+console.log(demHoaDon(), demPhieuThu());   // 3 1</code></pre>
+
+<h2>Closure giữ biến, không giữ ảnh chụp</h2>
+<p>Closure tham chiếu tới <strong>biến</strong>, nên nó luôn thấy giá trị hiện tại, không phải giá trị lúc hàm được tạo:</p>
+<pre><code>let gia = 150000;
+const tinh = (soBuoi) =&gt; soBuoi * gia;
+gia = 200000;
+console.log(tinh(8));   // 1600000, không phải 1200000</code></pre>
+<p>Vì vậy vòng <code>for (var i ...)</code> in ra 3, 3, 3: ba callback cùng giữ <strong>một biến</strong> <code>i</code>. Với <code>let</code>, mỗi lần lặp có biến riêng, mỗi callback giữ biến của lần lặp đó.</p>
+
+<h2>Làm thử: đoán trước rồi chạy</h2>
+<p>Tạo <code>closure.mjs</code>, ghi dự đoán, rồi chạy.</p>
+<pre><code>function makeFeeCalculator(giaMoiBuoi) {
+  return (soBuoi) =&gt; soBuoi * giaMoiBuoi;
+}
+const toan = makeFeeCalculator(150000);
+const anh = makeFeeCalculator(200000);
+console.log(toan(8), anh(8));
+
+function makeCounter() {
+  let dem = 0;
+  return { tang: () =&gt; ++dem, xem: () =&gt; dem };
+}
+const c1 = makeCounter();
+const c2 = makeCounter();
+c1.tang(); c1.tang(); c2.tang();
+console.log(c1.xem(), c2.xem(), c1.dem);
+
+const ham = [];
+for (var i = 0; i &lt; 3; i++) ham.push(() =&gt; i);
+console.log(ham.map((f) =&gt; f()));
+
+const ham2 = [];
+for (let j = 0; j &lt; 3; j++) ham2.push(() =&gt; j);
+console.log(ham2.map((f) =&gt; f()));</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>1200000 1600000
+2 1 undefined
+[ 3, 3, 3 ]
+[ 0, 1, 2 ]</code></pre>
+<p><code>c1.dem</code> là <code>undefined</code>: <code>dem</code> không phải thuộc tính của object trả về, nó nằm trong closure. Không có cách nào đọc nó từ ngoài ngoài <code>xem()</code>.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Ở tuần 2 bạn sẽ viết middleware kiểm quyền. Middleware cần biết quyền nào được phép, nhưng Hono chỉ gọi nó với <code>(c, next)</code>. Closure giải quyết: một hàm ngoài nhận cấu hình, trả về middleware nhớ cấu hình đó.</p>
+<pre><code>function canQuyen(quyen) {
+  return async (c, next) =&gt; {
+    if (c.get('quyen') !== quyen) return c.json({ error: 'FORBIDDEN' }, 403);
+    await next();
+  };
+}
+
+app.post('/invoices', canQuyen('write'), taoHoaDon);
+app.get('/invoices', canQuyen('read'), danhSachHoaDon);</code></pre>
+<p>Cẩn thận với closure ở server: một closure giữ một mảng lớn (ví dụ toàn bộ dữ liệu đọc từ file) thì mảng đó sống mãi chừng nào hàm còn sống, kể cả khi bạn không dùng tới nữa.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Closure chép giá trị của biến lúc hàm được tạo."</span><span class="fix">Nó giữ chính biến. Biến đổi sau đó thì closure thấy giá trị mới.</span></p>
+<p><span class="wrong">"Closure là một tính năng đặc biệt phải bật lên."</span><span class="fix">Hàm nào trong JavaScript cũng là closure. Ta chỉ để ý khi hàm sống lâu hơn scope tạo ra nó.</span></p>
+<p><span class="wrong">"Hai lần gọi makeCounter() dùng chung biến dem."</span><span class="fix">Mỗi lần gọi tạo một bảng biến mới. Hai bộ đếm độc lập.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Vì sao hàm trong vẫn đọc được biến của hàm ngoài đã return?</summary><div><p>Hàm trong giữ tham chiếu tới bảng biến của lần gọi hàm ngoài. Còn tham chiếu thì bảng biến chưa bị giải phóng.</p></div></details>
+<details><summary>Viết <code>once(fn)</code>: trả về hàm chỉ chạy <code>fn</code> ở lần gọi đầu, các lần sau trả lại kết quả cũ.</summary><div><p><code>function once(fn) { let daChay = false, kq; return (...args) =&gt; { if (!daChay) { daChay = true; kq = fn(...args); } return kq; }; }</code>. <code>daChay</code> và <code>kq</code> sống trong closure.</p></div></details>
+<details><summary>Sửa vòng <code>for (var i...)</code> mà không đổi sang <code>let</code>?</summary><div><p>Bọc thân vòng lặp trong một hàm nhận <code>i</code> làm tham số, ví dụ <code>ham.push(((k) =&gt; () =&gt; k)(i))</code>. Mỗi lần gọi hàm bọc tạo một biến <code>k</code> riêng. Đây là cách người ta làm trước khi có <code>let</code>.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Closure là gì? Cho một ví dụ thực tế.</summary><div><p>Closure là hàm cùng các biến của scope nơi nó được tạo, được giữ sống kể cả khi scope đó đã kết thúc. Ví dụ: middleware có tham số <code>canQuyen('write')</code> trả về hàm nhớ <code>'write'</code>; bộ đếm có trạng thái riêng; debounce nhớ timer của lần gọi trước.</p></div></details>
+<details><summary>Đoạn <code>for (var i = 0; i &lt; 3; i++) setTimeout(() =&gt; console.log(i))</code> in gì, vì sao, sửa thế nào?</summary><div><p>In 3, 3, 3. <code>var</code> tạo một biến <code>i</code> cho cả vòng lặp, ba callback cùng giữ biến đó, và chạy khi vòng lặp đã xong. Sửa bằng <code>let</code>, mỗi lần lặp có một biến riêng.</p></div></details>
+<details><summary>Closure có gây rò rỉ bộ nhớ không?</summary><div><p>Có thể. Biến mà closure tham chiếu tới không được giải phóng chừng nào closure còn sống. Một callback đăng ký vào event và không bao giờ gỡ, giữ một mảng lớn, sẽ giữ mảng đó suốt đời process.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Closure là hàm mang theo biến của nơi nó được tạo; hàm ngoài return rồi các biến đó vẫn sống.</li>
+<li>Closure giữ biến, không giữ ảnh chụp giá trị; mỗi lần gọi hàm ngoài có một bộ biến riêng.</li>
+<li>Dùng closure cho trạng thái riêng và hàm có cấu hình, như middleware <code>canQuyen('write')</code>.</li>
+</ol>
+</div>

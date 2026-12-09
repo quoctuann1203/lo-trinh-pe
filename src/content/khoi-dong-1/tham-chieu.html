@@ -1,0 +1,141 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Biến chứa giá trị nguyên thuỷ thì chứa <strong>chính giá trị đó</strong>; biến chứa object hay mảng thì chỉ chứa <strong>tham chiếu</strong>, tức địa chỉ của object trong bộ nhớ. Gán hay truyền một object là chép địa chỉ, nên hai biến cùng trỏ vào một object, sửa qua biến này thì biến kia cũng thấy.</p>
+<p>Hình dung danh sách lớp dán trên bảng tin. Bạn photo tờ danh sách đưa cho người khác: họ gạch tên trên bản photo, tờ của bạn không đổi (giá trị). Bạn chỉ nhắn họ "danh sách ở bảng tin tầng 2": họ gạch tên ở đó, bạn ra xem cũng thấy tên bị gạch (tham chiếu).</p>
+</div>
+
+<h2>Vì sao phải hiểu tham chiếu</h2>
+<p>Đây là loại bug khó tìm nhất với người mới quay lại: dữ liệu tự thay đổi mà tìm khắp nơi không thấy dòng nào gán lại nó.</p>
+<pre><code>function sapXepTheoTen(ds) {
+  return ds.sort((a, b) =&gt; a.ten.localeCompare(b.ten, 'vi'));
+}
+
+const lop9A = [{ ten: 'Minh' }, { ten: 'An' }];
+const daSapXep = sapXepTheoTen(lop9A);
+console.log(lop9A[0].ten);         // "An": mảng gốc đã bị sắp xếp lại
+console.log(daSapXep === lop9A);   // true: chỉ có một mảng</code></pre>
+<p>Hàm tên là "sắp xếp" và có trả về kết quả, nên ai cũng nghĩ nó trả một mảng mới. Nhưng <code>sort</code> sắp xếp <strong>ngay trên mảng được truyền vào</strong>, và mảng đó chính là <code>lop9A</code> của người gọi.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Tham chiếu (reference)</dt><dd>Giá trị dùng để tìm tới một object trong bộ nhớ. Biến object chứa tham chiếu, không chứa object.</dd>
+<dt>Mutation</dt><dd>Sửa nội dung của một object có sẵn: gán thuộc tính, <code>push</code>, <code>sort</code>. Mọi biến trỏ tới object đó đều thấy thay đổi.</dd>
+<dt>Gán lại (reassign)</dt><dd>Cho biến trỏ sang giá trị khác: <code>ds = []</code>. Không ảnh hưởng tới biến khác.</dd>
+<dt>Bản sao nông (shallow copy)</dt><dd>Object mới, nhưng các thuộc tính là object vẫn dùng chung với bản gốc. Ví dụ <code>{ ...hs }</code>, <code>[...ds]</code>.</dd>
+<dt>Bản sao sâu (deep copy)</dt><dd>Chép mọi tầng, không còn gì dùng chung. Ví dụ <code>structuredClone(hs)</code>.</dd>
+<dt>Identity</dt><dd>"Có phải cùng một object không". <code>===</code> với object so identity, không so nội dung.</dd>
+</dl>
+
+<h2>Gán và truyền object hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Tạo object</strong>: <code>const a = { ten: 'An' }</code> tạo một object trong bộ nhớ, <code>a</code> giữ tham chiếu tới nó.</li>
+<li><strong>Gán</strong>: <code>const b = a</code> chép tham chiếu. Vẫn chỉ có một object, giờ có hai biến trỏ tới.</li>
+<li><strong>Truyền vào hàm</strong>: tham số nhận một bản chép của tham chiếu. Hàm sửa thuộc tính thì người gọi thấy; hàm gán lại tham số thì người gọi không thấy.</li>
+<li><strong>So sánh</strong>: <code>a === b</code> là true vì cùng object. <code>{ ten: 'An' } === { ten: 'An' }</code> là false vì là hai object khác nhau.</li>
+<li><strong>Muốn tách ra</strong> thì phải chủ động tạo object mới: spread, <code>structuredClone</code>, hoặc các method trả về mảng mới.</li>
+</ol>
+<pre><code>function doiTen(hs)  { hs.ten = 'Bình'; }   // mutation: người gọi thấy
+function ganLai(hs)  { hs = { ten: 'Chi' }; } // gán lại tham số: người gọi không thấy
+
+const an = { ten: 'An' };
+doiTen(an); console.log(an.ten);  // Bình
+ganLai(an); console.log(an.ten);  // Bình</code></pre>
+<p>Người ta hay gọi cách JavaScript truyền tham số là "truyền theo giá trị, mà giá trị của biến object là một tham chiếu". Nhớ hai dòng trên là đủ.</p>
+
+<h2>Method nào sửa mảng gốc</h2>
+<div class="tbl"><table>
+<thead><tr><th>Sửa mảng gốc</th><th>Trả về mảng mới, để gốc yên</th></tr></thead>
+<tbody>
+<tr><td><code>push</code>, <code>pop</code>, <code>shift</code>, <code>unshift</code></td><td><code>[...ds, x]</code>, <code>ds.slice(1)</code></td></tr>
+<tr><td><code>splice</code></td><td><code>toSpliced</code>, <code>filter</code></td></tr>
+<tr><td><code>sort</code></td><td><code>toSorted</code></td></tr>
+<tr><td><code>reverse</code></td><td><code>toReversed</code></td></tr>
+<tr><td><code>ds[i] = x</code></td><td><code>ds.with(i, x)</code>, <code>map</code></td></tr>
+</tbody>
+</table></div>
+<p><code>toSorted</code>, <code>toReversed</code>, <code>toSpliced</code>, <code>with</code> có từ Node 20. Sửa hàm ở đầu bài chỉ cần đổi <code>sort</code> thành <code>toSorted</code>.</p>
+
+<h2>Bản sao nông và sâu</h2>
+<pre><code>const hs = { ten: 'An', diaChi: { quan: 'Ba Đình' } };
+
+const nong = { ...hs };
+nong.ten = 'Bình';             // không ảnh hưởng hs
+nong.diaChi.quan = 'Cầu Giấy'; // hs.diaChi.quan cũng thành 'Cầu Giấy'
+
+const sau = structuredClone(hs);
+sau.diaChi.quan = 'Đống Đa';   // hs không đổi</code></pre>
+<p>Spread chỉ chép tầng ngoài cùng. <code>structuredClone</code> chép mọi tầng và giữ được <code>Date</code>, <code>Map</code>, <code>Set</code>, nhưng không chép được hàm. Cách cũ <code>JSON.parse(JSON.stringify(x))</code> biến <code>Date</code> thành chuỗi và làm mất <code>undefined</code>, nên tránh.</p>
+
+<h2>Làm thử: đoán trước rồi chạy</h2>
+<p>Tạo <code>tham-chieu.mjs</code>, ghi dự đoán, rồi chạy.</p>
+<pre><code>const a = [1, 2];
+const b = a;
+b.push(3);
+console.log(a);
+
+let x = 5;
+let y = x;
+y++;
+console.log(x);
+
+console.log([1] === [1], a === b);
+
+const lop = Object.freeze({ ten: '9A', hocSinh: ['An'] });
+lop.hocSinh.push('Bình');
+console.log(lop.hocSinh);
+
+const goc = [3, 1, 2];
+const moi = goc.toSorted();
+console.log(goc, moi);</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>[ 1, 2, 3 ]
+5
+false true
+[ 'An', 'Bình' ]
+[ 3, 1, 2 ] [ 1, 2, 3 ]</code></pre>
+<p><code>Object.freeze</code> cũng chỉ là nông: object ngoài bị khoá, mảng bên trong thì không.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Quy tắc cho mọi hàm xử lý dữ liệu trong hocphi: <strong>không sửa input, trả output mới</strong>. Hàm như vậy gọi bao nhiêu lần cũng ra cùng kết quả, test dễ, và không phá dữ liệu của chỗ khác.</p>
+<pre><code>// Sai: sửa luôn hoá đơn của người gọi
+function danhDauDaDong(hoaDon) {
+  hoaDon.trangThai = 'da-dong';
+  return hoaDon;
+}
+
+// Đúng: trả object mới
+function danhDauDaDong(hoaDon) {
+  return { ...hoaDon, trangThai: 'da-dong' };
+}</code></pre>
+<p>Ở server, sai lầm này còn nguy hiểm hơn: một object cấu hình dùng chung ở module scope bị một request sửa thì mọi request sau đều nhận bản đã sửa.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"JavaScript truyền object theo tham chiếu, nên gán lại tham số thì người gọi cũng đổi."</span><span class="fix">Không. Hàm nhận bản chép của tham chiếu. Sửa thuộc tính thì người gọi thấy, gán lại tham số thì không.</span></p>
+<p><span class="wrong">"<code>{ ...obj }</code> là bản sao độc lập."</span><span class="fix">Chỉ tầng ngoài. Object lồng bên trong vẫn dùng chung.</span></p>
+<p><span class="wrong">"Hàm có return thì không sửa input."</span><span class="fix">sort, reverse, splice vừa sửa mảng gốc vừa trả về chính mảng đó.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Vì sao <code>{ a: 1 } === { a: 1 }</code> là false?</summary><div><p><code>===</code> với object so xem có phải cùng một object không. Hai object literal là hai object khác nhau trong bộ nhớ, dù nội dung giống nhau.</p></div></details>
+<details><summary>Hàm nhận <code>ds</code> và chạy <code>ds = ds.filter(...)</code>. Mảng của người gọi có đổi không?</summary><div><p>Không. <code>filter</code> tạo mảng mới, rồi tham số <code>ds</code> được gán lại sang mảng đó. Mảng của người gọi không bị đụng tới.</p></div></details>
+<details><summary><code>const</code> có ngăn được <code>ds.push(1)</code> không?</summary><div><p>Không. <code>const</code> chỉ cấm gán lại biến <code>ds</code>. <code>push</code> sửa object mà <code>ds</code> trỏ tới, không gán lại biến.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Primitive và object được lưu, gán và so sánh khác nhau thế nào?</summary><div><p>Biến primitive chứa chính giá trị; gán là chép giá trị, so sánh bằng <code>===</code> là so giá trị. Biến object chứa tham chiếu; gán là chép tham chiếu nên hai biến dùng chung một object, và <code>===</code> so identity chứ không so nội dung.</p></div></details>
+<details><summary>Shallow copy và deep copy khác gì? Làm deep copy thế nào?</summary><div><p>Shallow copy tạo object mới nhưng các thuộc tính là object vẫn dùng chung. Deep copy chép mọi tầng. Dùng <code>structuredClone</code>; nó giữ được Date, Map, Set, nhưng không chép được hàm và instance của class sẽ thành object thường.</p></div></details>
+<details><summary>Vì sao nhiều đội ưu tiên không mutate dữ liệu?</summary><div><p>Hàm không sửa input thì dễ đoán, dễ test, không gây lỗi ở chỗ khác đang giữ cùng object. React cũng dựa vào việc so tham chiếu để biết state có đổi không, nên sửa trực tiếp sẽ làm giao diện không cập nhật.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Biến object chứa tham chiếu. Gán hay truyền object là chép tham chiếu, không chép object.</li>
+<li>Sửa thuộc tính thì mọi biến cùng trỏ tới đều thấy; gán lại biến thì chỉ biến đó đổi.</li>
+<li>Muốn tách dữ liệu thì tạo object mới: spread cho một tầng, <code>structuredClone</code> cho mọi tầng, <code>toSorted</code> thay <code>sort</code>.</li>
+</ol>
+</div>

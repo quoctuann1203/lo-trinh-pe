@@ -2,22 +2,14 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { topicKey, useProgress } from '@/lib/progress';
+import { currentUnit, topicKey, useProgress, type UnitSlugs } from '@/lib/progress';
 
-export type WeekSlugs = { number: number; slugs: string[] };
-
-/** Tuần đang học: tuần đầu tiên còn chủ đề chưa hiểu, hết thì tuần cuối đã soạn. */
-function currentWeek(weeks: WeekSlugs[], done: Record<string, boolean>) {
-  const next = weeks.find((w) => w.slugs.some((s) => !done[topicKey(w.number, s)]));
-  return (next ?? weeks[weeks.length - 1])?.number;
-}
-
-/** Số chủ đề đã hiểu của một tuần, hiện trên thẻ tuần ở trang lộ trình. */
-export function WeekStatus({ week, slugs, ready }: { week: number; slugs: string[]; ready: WeekSlugs[] }) {
+/** Số chủ đề đã hiểu của một đơn vị, hiện trên thẻ tuần ở trang lộ trình. */
+export function WeekStatus({ unit, slugs, ready }: { unit: string; slugs: string[]; ready: UnitSlugs[] }) {
   const { progress } = useProgress();
-  const done = slugs.filter((s) => progress.done[topicKey(week, s)]).length;
+  const done = slugs.filter((s) => progress.done[topicKey(unit, s)]).length;
   if (done === slugs.length) return <span className="rm-status is-done">Đã xong ✓</span>;
-  if (currentWeek(ready, progress.done) === week) {
+  if (currentUnit(ready, progress.done)?.id === unit) {
     return <span className="rm-status is-current">Đang học{done > 0 ? ` · ${done}/${slugs.length}` : ''}</span>;
   }
   if (done === 0) return <span className="rm-status">{slugs.length} chủ đề</span>;
@@ -29,10 +21,10 @@ export function WeekStatus({ week, slugs, ready }: { week: number; slugs: string
 }
 
 /** Tiến độ chung ở đầu trang chủ. */
-export function OverallProgress({ weeks, mapTotal }: { weeks: WeekSlugs[]; mapTotal: number }) {
+export function OverallProgress({ weeks, mapTotal }: { weeks: UnitSlugs[]; mapTotal: number }) {
   const { progress } = useProgress();
   const total = weeks.reduce((n, w) => n + w.slugs.length, 0);
-  const done = weeks.reduce((n, w) => n + w.slugs.filter((s) => progress.done[topicKey(w.number, s)]).length, 0);
+  const done = weeks.reduce((n, w) => n + w.slugs.filter((s) => progress.done[topicKey(w.id, s)]).length, 0);
   const mapDone = Object.values(progress.map).filter(Boolean).length;
   return (
     <div className="rm-overall" aria-live="polite">
@@ -52,20 +44,20 @@ export function OverallProgress({ weeks, mapTotal }: { weeks: WeekSlugs[]; mapTo
   );
 }
 
-/** Trên điện thoại, giai đoạn không chứa tuần đang học được thu gọn. */
+/** Trên điện thoại, giai đoạn không chứa tuần đang học được thu gọn. `weeks` là id các đơn vị. */
 export function PhaseFold({
   weeks,
   ready,
   children,
 }: {
-  weeks: number[];
-  ready: WeekSlugs[];
+  weeks: string[];
+  ready: UnitSlugs[];
   children: React.ReactNode;
 }) {
   const { progress } = useProgress();
   const [toggled, setToggled] = useState<boolean | null>(null);
-  const current = currentWeek(ready, progress.done);
-  const open = toggled ?? (current !== undefined && weeks.includes(current));
+  const current = currentUnit(ready, progress.done);
+  const open = toggled ?? (current !== undefined && weeks.includes(current.id));
   return (
     <div className={`fold${open ? '' : ' is-folded'}`}>
       {children}
@@ -76,19 +68,20 @@ export function PhaseFold({
   );
 }
 
-/** Nút đưa người học tới tuần đầu tiên chưa xong. */
-export function ContinueLink({ weeks }: { weeks: WeekSlugs[] }) {
+/** Nút đưa người học tới đơn vị đang học. */
+export function ContinueLink({ weeks }: { weeks: UnitSlugs[] }) {
   const { progress } = useProgress();
-  const started = weeks.some((w) => w.slugs.some((s) => progress.done[topicKey(w.number, s)]));
-  const next = currentWeek(weeks, progress.done) ?? 1;
+  const started = weeks.some((w) => w.slugs.some((s) => progress.done[topicKey(w.id, s)]));
+  const next = currentUnit(weeks, progress.done);
+  const name = next.label.charAt(0).toLowerCase() + next.label.slice(1);
   return (
-    <Link className="btn" href={`/tuan/${next}`}>
-      {started ? `Học tiếp tuần ${next}` : `Bắt đầu từ tuần ${next}`}
+    <Link className="btn" href={next.href}>
+      {started ? `Học tiếp ${name}` : `Bắt đầu từ ${name}`}
     </Link>
   );
 }
 
-export function DoneButton({ week, slug }: { week: number; slug: string }) {
+export function DoneButton({ week, slug }: { week: string; slug: string }) {
   const { progress, toggleDone } = useProgress();
   const done = !!progress.done[topicKey(week, slug)];
   return (
@@ -98,7 +91,7 @@ export function DoneButton({ week, slug }: { week: number; slug: string }) {
   );
 }
 
-export function GoalsChecklist({ week, goals }: { week: number; goals: string[] }) {
+export function GoalsChecklist({ week, goals }: { week: string; goals: string[] }) {
   const { progress, toggleGoal } = useProgress();
   return (
     <ul className="checklist">
@@ -118,8 +111,16 @@ export function GoalsChecklist({ week, goals }: { week: number; goals: string[] 
   );
 }
 
-/** Điểm trắc nghiệm từng chủ đề của một tuần, ở trang tổng quan tuần. */
-export function QuizScores({ week, topics }: { week: number; topics: { slug: string; navTitle: string; count: number }[] }) {
+/** Điểm trắc nghiệm từng chủ đề của một đơn vị, ở trang tổng quan. */
+export function QuizScores({
+  week,
+  href,
+  topics,
+}: {
+  week: string;
+  href: string;
+  topics: { slug: string; navTitle: string; count: number }[];
+}) {
   const { progress } = useProgress();
   return (
     <ol className="quiz-scores">
@@ -128,7 +129,7 @@ export function QuizScores({ week, topics }: { week: number; topics: { slug: str
         const full = s && s.best === s.total;
         return (
           <li key={t.slug}>
-            <Link href={`/tuan/${week}/${t.slug}#trac-nghiem`}>
+            <Link href={`${href}/${t.slug}#trac-nghiem`}>
               {i + 1}. {t.navTitle}
             </Link>
             <span className={`quiz-score${full ? ' is-full' : s ? ' is-some' : ''}`}>

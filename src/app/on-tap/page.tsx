@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { QuizReview, type ReviewWeek } from '@/components/QuizReview';
-import { getQuiz, weeks } from '@/lib/content';
+import { getQuiz, units } from '@/lib/content';
 
 export const metadata: Metadata = {
   title: 'Ôn tập trắc nghiệm',
@@ -10,17 +10,18 @@ export const metadata: Metadata = {
 };
 
 export default function ReviewPage() {
-  const data: ReviewWeek[] = weeks.map((w) => ({
-    number: w.number,
-    title: w.title,
-    topics: w.topics.map((t) => {
-      const href = `/tuan/${w.number}/${t.slug}`;
-      const label = `Tuần ${w.number} · ${t.navTitle}`;
+  const data: ReviewWeek[] = units.map((u) => ({
+    id: u.id,
+    label: u.label,
+    title: u.week.title,
+    topics: u.week.topics.map((t) => {
+      const href = `${u.href}/${t.slug}`;
+      const label = `${u.label} · ${t.navTitle}`;
       return {
-        key: `${w.number}/${t.slug}`,
+        key: `${u.id}/${t.slug}`,
         label,
         href,
-        questions: getQuiz(w.number, t.slug).map((q) => ({ ...q, from: { label, href } })),
+        questions: getQuiz(u, t.slug).map((q) => ({ ...q, from: { label, href } })),
       };
     }),
   }));

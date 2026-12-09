@@ -14,6 +14,8 @@ import { quiz as quiz4 } from '@/content/week-4/quiz';
 import { quiz as quiz5 } from '@/content/week-5/quiz';
 import { quiz as quiz6 } from '@/content/week-6/quiz';
 import { quiz as quiz7 } from '@/content/week-7/quiz';
+import { k1 } from '@/content/khoi-dong-1';
+import { quiz as quizK1 } from '@/content/khoi-dong-1/quiz';
 import type { QuizQuestion, Topic, Week, WeekQuiz } from '@/content/types';
 
 /**
@@ -25,11 +27,51 @@ export const weeks: Week[] = [week1, week2, week3, week4, week5, week6, week7];
 /** Trắc nghiệm theo số tuần. */
 export const quizzes: Record<number, WeekQuiz> = { 1: quiz1, 2: quiz2, 3: quiz3, 4: quiz4, 5: quiz5, 6: quiz6, 7: quiz7 };
 
-export function getQuiz(weekNumber: number, slug: string): QuizQuestion[] {
-  return quizzes[weekNumber]?.[slug] ?? [];
-}
+/** Giai đoạn 0 (Khởi động): các tuần K1–K3 đã soạn, đánh số 1, 2, 3, nằm ở /khoi-dong/N. */
+export const warmups: Week[] = [k1];
+export const warmupQuizzes: Record<number, WeekQuiz> = { 1: quizK1 };
 
 export const TOTAL_WEEKS = 52;
+export const TOTAL_WARMUPS = 3;
+
+/**
+ * Một đơn vị học: một tuần chính hoặc một tuần khởi động. Trang tổng quan, trang chủ đề,
+ * mục lục, tiến độ và ôn tập đều làm việc với đơn vị, nên hai loại dùng chung một giao diện.
+ */
+export type Unit = {
+  /** Khoá trong tiến độ đã lưu: "2" cho tuần 2, "k1" cho khởi động K1. */
+  id: string;
+  kind: 'tuan' | 'khoi-dong';
+  week: Week;
+  /** "Tuần 2", "Khởi động K1" */
+  label: string;
+  /** Chữ ngắn trên nút chọn tuần: "2", "K1" */
+  short: string;
+  href: string;
+  /** Thư mục nội dung trong src/content */
+  dir: string;
+  quiz: WeekQuiz;
+};
+
+function toUnit(kind: Unit['kind'], week: Week): Unit {
+  const n = week.number;
+  return kind === 'tuan'
+    ? { id: String(n), kind, week, label: `Tuần ${n}`, short: String(n), href: `/tuan/${n}`, dir: `week-${n}`, quiz: quizzes[n] ?? {} }
+    : { id: `k${n}`, kind, week, label: `Khởi động K${n}`, short: `K${n}`, href: `/khoi-dong/${n}`, dir: `khoi-dong-${n}`, quiz: warmupQuizzes[n] ?? {} };
+}
+
+export const warmupUnits: Unit[] = warmups.map((w) => toUnit('khoi-dong', w));
+export const weekUnits: Unit[] = weeks.map((w) => toUnit('tuan', w));
+/** Mọi đơn vị đã soạn, theo thứ tự học: khởi động trước, rồi tới các tuần. */
+export const units: Unit[] = [...warmupUnits, ...weekUnits];
+
+export function getUnit(kind: Unit['kind'], n: number): Unit | undefined {
+  return units.find((u) => u.kind === kind && u.week.number === n);
+}
+
+export function getQuiz(unit: Unit, slug: string): QuizQuestion[] {
+  return unit.quiz[slug] ?? [];
+}
 
 export function getWeek(n: number): Week | undefined {
   return weeks.find((w) => w.number === n);
@@ -49,7 +91,7 @@ export function markComments(html: string): string {
 }
 
 /** Đọc phần thân của một chủ đề lúc build. */
-export function readTopicBody(weekNumber: number, slug: string): string {
-  const file = path.join(process.cwd(), 'src', 'content', `week-${weekNumber}`, `${slug}.html`);
+export function readTopicBody(unit: Unit, slug: string): string {
+  const file = path.join(process.cwd(), 'src', 'content', unit.dir, `${slug}.html`);
   return markComments(readFileSync(file, 'utf8'));
 }

@@ -80,8 +80,10 @@ src/
     on-tap/page.tsx                ← ôn tập: trộn câu trắc nghiệm của các tuần đã chọn
     tuan/[week]/page.tsx           ← tổng quan tuần: mục tiêu, bốn buổi
     tuan/[week]/[topic]/page.tsx   ← trang một chủ đề
+    khoi-dong/[week]/…             ← giai đoạn 0 (K1–K3), cùng giao diện với tuần chính
   components/
     VideoPlayer.tsx                ← trình phát YouTube: video ngắn trước, phát theo đoạn, chỉ tải khi bấm phát
+    UnitPages.tsx                  ← khung, tổng quan và trang chủ đề, dùng chung cho tuần và khởi động
     Sidebar.tsx                    ← mục lục, tiến độ, chọn tuần
     ProgressControls.tsx           ← nút "đã hiểu", checklist mục tiêu
     FullStackMap.tsx               ← các ô chủ đề và bảng chi tiết của trang bản đồ
@@ -94,8 +96,9 @@ src/
     week-1.ts … week-7.ts          ← danh sách chủ đề, video, kế hoạch buổi
     week-N/*.html                  ← phần giải thích chi tiết của từng chủ đề
     week-N/quiz.ts                 ← trắc nghiệm của 8 chủ đề trong tuần
+    khoi-dong-N.ts, khoi-dong-N/   ← tuần khởi động KN, cùng cấu trúc với week-N
   lib/
-    content.ts                     ← đọc nội dung lúc build
+    content.ts                     ← đọc nội dung lúc build; `units` gộp tuần khởi động và tuần chính
     content.test.ts                ← test kiểm tra nội dung không thiếu, không sai
     progress.ts                    ← tiến độ học và điểm trắc nghiệm, lưu trong localStorage
     quiz.ts                        ← đảo thứ tự đáp án, giống nhau ở server và trình duyệt
@@ -108,6 +111,8 @@ src/
 3. Tạo `src/content/week-8/quiz.ts` theo mẫu `week-7/quiz.ts`: ít nhất 5 câu cho mỗi chủ đề.
 4. Thêm `week8` vào mảng `weeks` và `quiz8` vào `quizzes` trong `src/lib/content.ts`.
 5. Chạy `npm run test:run`. Test sẽ báo nếu thiếu file nội dung, mã video sai định dạng, video giải thích dài quá 10 phút, buổi học trỏ tới chủ đề không tồn tại, hay trắc nghiệm thiếu câu hoặc sai quy tắc.
+
+Tuần khởi động K2, K3 làm y hệt, với tên `khoi-dong-N.ts`, thư mục `khoi-dong-N/`, rồi thêm vào `warmups` và `warmupQuizzes`. Tiến độ của tuần khởi động lưu với khoá `kN/<slug>`, của tuần chính là `N/<slug>`.
 
 ### Khung một chủ đề
 

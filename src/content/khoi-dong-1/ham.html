@@ -1,0 +1,133 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Trong JavaScript, <strong>hàm là một giá trị</strong> như số hay chuỗi: gán được vào biến, truyền được vào hàm khác, trả về được từ hàm khác. Hàm nhận hoặc trả về hàm gọi là <strong>hàm bậc cao</strong>; hàm được đưa cho người khác gọi sau gọi là <strong>callback</strong>.</p>
+<p>Hình dung bạn gửi con ở nhà trẻ kèm tờ giấy "nếu cháu sốt thì gọi số này". Tờ giấy là callback: bạn không gọi điện ngay, bạn đưa <em>cách liên lạc</em> cho cô giáo, và cô quyết định khi nào gọi.</p>
+</div>
+
+<h2>Vì sao cần hàm là giá trị</h2>
+<p>Không truyền được hàm, mỗi biến thể của một việc phải viết thành một hàm riêng:</p>
+<pre><code>function locDaDong(ds)   { const kq = []; for (const h of ds) if (h.daDong) kq.push(h); return kq; }
+function locChuaDong(ds) { const kq = []; for (const h of ds) if (!h.daDong) kq.push(h); return kq; }
+function locLop9A(ds)    { const kq = []; for (const h of ds) if (h.lop === '9A') kq.push(h); return kq; }</code></pre>
+<p>Ba hàm giống nhau trừ đúng một điều kiện. Truyền điều kiện vào như một giá trị thì chỉ cần một hàm, và đó chính là <code>filter</code>:</p>
+<pre><code>ds.filter((h) =&gt; h.daDong);
+ds.filter((h) =&gt; !h.daDong);
+ds.filter((h) =&gt; h.lop === '9A');</code></pre>
+<p>Ở các tuần sau, route handler của Hono, middleware, <code>.then</code> của promise, test của Vitest đều là bạn đưa một hàm cho thư viện gọi.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Khai báo hàm</dt><dd><code>function tinh(x) { ... }</code>. Được hoisting: gọi được trước dòng khai báo.</dd>
+<dt>Biểu thức hàm</dt><dd>Hàm được tạo như một giá trị rồi gán vào biến: <code>const tinh = function (x) { ... }</code>.</dd>
+<dt>Arrow function</dt><dd>Cách viết gọn: <code>(x) =&gt; x * 2</code>. Thân một dòng thì tự trả về. Không có <code>this</code> riêng (bài 6).</dd>
+<dt>Callback</dt><dd>Hàm bạn truyền cho hàm khác để nó gọi, ngay lập tức hoặc về sau.</dd>
+<dt>Hàm bậc cao (higher-order function)</dt><dd>Hàm nhận hàm làm tham số, hoặc trả về một hàm.</dd>
+<dt>Gọi hàm và tham chiếu tới hàm</dt><dd><code>tinh</code> là chính cái hàm; <code>tinh()</code> là kết quả sau khi chạy nó.</dd>
+<dt>Hàm thuần (pure function)</dt><dd>Cùng input luôn ra cùng output, và không làm gì khác ngoài trả về: không sửa biến ngoài, không ghi file.</dd>
+</dl>
+
+<h2>Một hàm được truyền đi và gọi thế nào</h2>
+<ol class="steps">
+<li><strong>Tạo hàm</strong> là tạo một object hàm trong bộ nhớ. Tên biến giữ tham chiếu tới nó, giống mọi object khác.</li>
+<li><strong>Truyền hàm</strong> là truyền tham chiếu đó, không chạy gì cả. <code>ds.filter(laDaDong)</code>: không có ngoặc sau <code>laDaDong</code>.</li>
+<li><strong>Hàm nhận được</strong> quyết định khi nào gọi, gọi bao nhiêu lần, với tham số gì. <code>filter</code> gọi callback một lần cho mỗi phần tử, với <code>(phanTu, chiSo, mang)</code>.</li>
+<li><strong>Giá trị callback trả về</strong> được hàm nhận dùng tiếp: <code>filter</code> giữ phần tử nếu callback trả truthy.</li>
+</ol>
+<p>Callback không có nghĩa là bất đồng bộ. Callback của <code>map</code> chạy ngay, xong hết rồi <code>map</code> mới trả về. Callback của <code>setTimeout</code> mới chạy sau, qua event loop.</p>
+
+<h2>Ba cách viết hàm</h2>
+<pre><code>function hocPhi(soBuoi, giaMoiBuoi) {        // khai báo hàm
+  return soBuoi * giaMoiBuoi;
+}
+
+const hocPhi2 = function (soBuoi, giaMoiBuoi) { // biểu thức hàm
+  return soBuoi * giaMoiBuoi;
+};
+
+const hocPhi3 = (soBuoi, giaMoiBuoi) =&gt; soBuoi * giaMoiBuoi; // arrow
+
+const taoHoaDon = (ten) =&gt; ({ ten, tong: 0 }); // trả object: bọc trong ()</code></pre>
+<p>Arrow trả về object phải bọc trong ngoặc tròn, nếu không <code>{</code> bị hiểu là mở thân hàm và hàm trả <code>undefined</code>.</p>
+
+<h2>Hàm trả về hàm</h2>
+<pre><code>function nhanVoi(heSo) {
+  return (x) =&gt; x * heSo;
+}
+
+const gapDoi = nhanVoi(2);
+const giam10 = nhanVoi(0.9);
+console.log(gapDoi(5), giam10(100));   // 10 90</code></pre>
+<p>Mỗi lần gọi <code>nhanVoi</code> sinh ra một hàm mới "nhớ" <code>heSo</code> của lần gọi đó. Cơ chế nhớ này là closure, bài tiếp theo.</p>
+
+<h2>Làm thử: đoán trước rồi chạy</h2>
+<p>Tạo <code>ham.mjs</code>, ghi dự đoán, rồi chạy.</p>
+<pre><code>function apDung(ds, fn) {
+  const kq = [];
+  for (const x of ds) kq.push(fn(x));
+  return kq;
+}
+
+const binhPhuong = (x) =&gt; x * x;
+console.log(apDung([1, 2, 3], binhPhuong));
+console.log(apDung([1, 2, 3], String));
+
+console.log(typeof binhPhuong, binhPhuong.name, binhPhuong.length);
+
+console.log(['1', '2', '3'].map(parseInt));
+console.log(['1', '2', '3'].map((s) =&gt; parseInt(s, 10)));
+
+const thu = () =&gt; { ten: 'An' };
+console.log(thu());</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>[ 1, 4, 9 ]
+[ '1', '2', '3' ]
+function binhPhuong 1
+[ 1, NaN, NaN ]
+[ 1, 2, 3 ]
+undefined</code></pre>
+<p><code>map</code> gọi callback với ba tham số <code>(phanTu, chiSo, mang)</code>. <code>parseInt</code> nhận tham số thứ hai là cơ số, nên nó chạy <code>parseInt('2', 1)</code> và <code>parseInt('3', 2)</code>, đều ra <code>NaN</code>. Truyền thẳng một hàm có sẵn vào <code>map</code> thì phải biết nó nhận những tham số gì.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Bộ lọc hoá đơn trên màn hình giáo viên: người dùng bật tắt từng điều kiện. Mỗi điều kiện là một hàm, gộp lại bằng <code>every</code>:</p>
+<pre><code>const dieuKien = {
+  chuaDong: (h) =&gt; h.trangThai !== 'da-dong',
+  lop: (ten) =&gt; (h) =&gt; h.lop === ten,
+  thang: (t) =&gt; (h) =&gt; h.thang === t,
+};
+
+function locHoaDon(ds, boLoc) {
+  return ds.filter((h) =&gt; boLoc.every((dk) =&gt; dk(h)));
+}
+
+locHoaDon(hoaDon, [dieuKien.chuaDong, dieuKien.lop('9A'), dieuKien.thang('2026-12')]);</code></pre>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Callback là code chạy bất đồng bộ."</span><span class="fix">Callback chỉ là hàm được truyền đi. Callback của map chạy đồng bộ, ngay lập tức.</span></p>
+<p><span class="wrong">"<code>setTimeout(inHoaDon(), 1000)</code> sẽ in sau 1 giây."</span><span class="fix">inHoaDon() chạy ngay, setTimeout nhận kết quả của nó. Truyền inHoaDon, không có ngoặc.</span></p>
+<p><span class="wrong">"Arrow function chỉ là cách viết ngắn hơn của function."</span><span class="fix">Còn khác ở this, arguments và không dùng được với new. Bài 6 nói về this.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>ds.forEach(inRa)</code> và <code>ds.forEach(inRa())</code> khác nhau thế nào?</summary><div><p>Cái đầu truyền hàm <code>inRa</code> để forEach gọi cho từng phần tử. Cái sau gọi <code>inRa()</code> một lần ngay, rồi truyền kết quả (thường là <code>undefined</code>) cho forEach, và forEach ném lỗi vì undefined không phải hàm.</p></div></details>
+<details><summary>Vì sao <code>['1','2','3'].map(parseInt)</code> không ra <code>[1, 2, 3]</code>?</summary><div><p><code>map</code> truyền cả chỉ số làm tham số thứ hai, và <code>parseInt</code> hiểu tham số thứ hai là cơ số. Cơ số 1 và cơ số 2 với chữ số 3 đều không hợp lệ, ra <code>NaN</code>.</p></div></details>
+<details><summary><code>(x) =&gt; { x * 2 }</code> trả về gì?</summary><div><p><code>undefined</code>. Có ngoặc nhọn thì đó là thân hàm, phải viết <code>return</code>. Bỏ ngoặc nhọn thì mới tự trả về.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>"Hàm là first-class citizen trong JavaScript" nghĩa là gì?</summary><div><p>Hàm được đối xử như mọi giá trị khác: gán vào biến, lưu trong object hay mảng, truyền làm tham số, trả về từ hàm khác. Nhờ vậy mới có callback, hàm bậc cao như <code>map</code>, và middleware.</p></div></details>
+<details><summary>Hàm bậc cao là gì? Cho ví dụ.</summary><div><p>Hàm nhận hàm làm tham số hoặc trả về hàm. <code>map</code>, <code>filter</code>, <code>setTimeout</code> nhận hàm. Một factory như <code>nhanVoi(2)</code> trả về hàm. Middleware có tham số cấu hình, kiểu <code>requireRole('admin')</code>, cũng là hàm trả về hàm.</p></div></details>
+<details><summary>Hàm thuần là gì, vì sao quan trọng?</summary><div><p>Cùng input luôn cùng output, không có tác dụng phụ. Dễ test vì không cần dựng môi trường, dễ đọc vì chỉ cần nhìn tham số, và gọi lại bao nhiêu lần cũng an toàn.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Hàm là giá trị: gán, truyền, trả về được như số hay chuỗi.</li>
+<li>Truyền hàm thì không có ngoặc; có ngoặc là gọi ngay và truyền kết quả.</li>
+<li>Callback chỉ là hàm đưa cho người khác gọi. Nó chạy đồng bộ hay sau đó là tuỳ hàm nhận.</li>
+</ol>
+</div>

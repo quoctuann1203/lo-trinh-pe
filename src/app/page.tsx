@@ -1,17 +1,18 @@
 import Link from 'next/link';
 import { ContinueLink, OverallProgress, PhaseFold, WeekStatus } from '@/components/ProgressControls';
 import { mapSections } from '@/content/fullstack-map';
-import { phases, ROADMAP_URL } from '@/content/roadmap';
-import { getWeek, TOTAL_WEEKS, weeks } from '@/lib/content';
+import { phases, ROADMAP_URL, warmupPhase, type Phase } from '@/content/roadmap';
+import { getUnit, TOTAL_WARMUPS, TOTAL_WEEKS, units, warmups, weeks, type Unit } from '@/lib/content';
 
 export default function Roadmap() {
-  const ready = weeks.map((w) => ({ number: w.number, slugs: w.topics.map((t) => t.slug) }));
+  const ready = units.map((u) => ({ id: u.id, label: u.label, href: u.href, slugs: u.week.topics.map((t) => t.slug) }));
 
   return (
     <main className="roadmap">
       <header className="rm-head">
         <p className="when">
-          {TOTAL_WEEKS} tuần, khoảng 10 giờ mỗi tuần · đã soạn {weeks.length} tuần
+          {TOTAL_WEEKS} tuần và {TOTAL_WARMUPS} tuần khởi động, khoảng 10 giờ mỗi tuần · đã soạn {weeks.length} tuần
+          và {warmups.length} tuần khởi động
         </p>
         <h1>Lộ trình Full Stack Developer</h1>
         <p className="lead">
@@ -20,7 +21,7 @@ export default function Roadmap() {
             roadmap Full Stack của roadmap.sh
           </a>
           : backend với Node.js và PostgreSQL, nền tảng web, React và Tailwind, rồi tự đưa ứng dụng lên AWS. Tuần có
-          nhãn Checkpoint là tuần làm dự án để chốt kiến thức. Chọn một tuần để bắt đầu.
+          nhãn Checkpoint là tuần làm dự án để chốt kiến thức. Nền lập trình đã quên nhiều thì bắt đầu từ giai đoạn 0.
         </p>
         <div className="rm-links">
           <ContinueLink weeks={ready} />
@@ -35,64 +36,105 @@ export default function Roadmap() {
       </header>
 
       <ol className="phases">
-        {phases.map((phase, p) => {
-          const from = phase.weeks[0].number;
-          const to = phase.weeks[phase.weeks.length - 1].number;
-          return (
-            <li key={phase.title} className="phase">
-              <div className="phase-head">
-                <span className="phase-n" aria-hidden="true">
-                  {p + 1}
-                </span>
-                <div>
-                  <p className="phase-range">
-                    Giai đoạn {p + 1} · tuần {from}–{to}
-                  </p>
-                  <h2>{phase.title}</h2>
-                  <p className="phase-sum">{phase.summary}</p>
-                  {phase.roadmapTopics.length > 0 && (
-                    <ul className="rm-topics" aria-label="Chủ đề trên roadmap.sh">
-                      {phase.roadmapTopics.map((t) => (
-                        <li key={t}>{t}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-              <PhaseFold weeks={phase.weeks.map((w) => w.number)} ready={ready}>
-                <ol className="rm-weeks">
-                  {phase.weeks.map((w) => {
-                    const real = getWeek(w.number);
-                    const title = real?.title ?? w.title;
-                    const checkpoint = w.checkpoint && <span className="rm-cp">Checkpoint</span>;
-                    const cpName = w.checkpoint && <span className="rm-meta">roadmap.sh: {w.checkpoint}</span>;
-                    return (
-                      <li key={w.number}>
-                        {real ? (
-                          <Link className="rm-week is-open" href={`/tuan/${w.number}`}>
-                            <span className="rm-n">Tuần {w.number}</span>
-                            {checkpoint}
-                            <span className="rm-title">{title}</span>
-                            {cpName}
-                            <WeekStatus week={w.number} slugs={real.topics.map((t) => t.slug)} ready={ready} />
-                          </Link>
-                        ) : (
-                          <div className="rm-week" aria-label={`Tuần ${w.number}: ${title}, sắp có`}>
-                            <span className="rm-n">Tuần {w.number}</span>
-                            {checkpoint}
-                            <span className="rm-title">{title}</span>
-                            {cpName}
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </PhaseFold>
-            </li>
-          );
-        })}
+        <PhaseItem
+          phase={warmupPhase}
+          n={0}
+          kind="khoi-dong"
+          range={`Giai đoạn 0 · khởi động K1–K${warmupPhase.weeks.length}`}
+          ready={ready}
+          note={
+            <>
+              Đã vững JavaScript, TypeScript và Git thì bỏ qua: làm{' '}
+              <Link href="/on-tap?tuan=k1">trắc nghiệm K1</Link>, đúng từ 80% trở lên thì vào thẳng tuần 1.
+            </>
+          }
+        />
+        {phases.map((phase, p) => (
+          <PhaseItem
+            key={phase.title}
+            phase={phase}
+            n={p + 1}
+            kind="tuan"
+            range={`Giai đoạn ${p + 1} · tuần ${phase.weeks[0].number}–${phase.weeks[phase.weeks.length - 1].number}`}
+            ready={ready}
+          />
+        ))}
       </ol>
     </main>
+  );
+}
+
+type Ready = { id: string; label: string; href: string; slugs: string[] }[];
+
+function PhaseItem({
+  phase,
+  n,
+  kind,
+  range,
+  ready,
+  note,
+}: {
+  phase: Phase;
+  n: number;
+  kind: Unit['kind'];
+  range: string;
+  ready: Ready;
+  note?: React.ReactNode;
+}) {
+  const label = (num: number) => (kind === 'tuan' ? `Tuần ${num}` : `K${num}`);
+  return (
+    <li className="phase">
+      <div className="phase-head">
+        <span className="phase-n" aria-hidden="true">
+          {n}
+        </span>
+        <div>
+          <p className="phase-range">{range}</p>
+          <h2>{phase.title}</h2>
+          <p className="phase-sum">{phase.summary}</p>
+          {note && <p className="phase-sum">{note}</p>}
+          {phase.roadmapTopics.length > 0 && (
+            <ul className="rm-topics" aria-label="Chủ đề trên roadmap.sh">
+              {phase.roadmapTopics.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      <PhaseFold
+        weeks={phase.weeks.map((w) => (kind === 'tuan' ? String(w.number) : `k${w.number}`))}
+        ready={ready}
+      >
+        <ol className="rm-weeks">
+          {phase.weeks.map((w) => {
+            const unit = getUnit(kind, w.number);
+            const title = unit?.week.title ?? w.title;
+            const checkpoint = w.checkpoint && <span className="rm-cp">Checkpoint</span>;
+            const cpName = w.checkpoint && <span className="rm-meta">roadmap.sh: {w.checkpoint}</span>;
+            return (
+              <li key={w.number}>
+                {unit ? (
+                  <Link className="rm-week is-open" href={unit.href}>
+                    <span className="rm-n">{label(w.number)}</span>
+                    {checkpoint}
+                    <span className="rm-title">{title}</span>
+                    {cpName}
+                    <WeekStatus unit={unit.id} slugs={unit.week.topics.map((t) => t.slug)} ready={ready} />
+                  </Link>
+                ) : (
+                  <div className="rm-week" aria-label={`${label(w.number)}: ${title}, sắp có`}>
+                    <span className="rm-n">{label(w.number)}</span>
+                    {checkpoint}
+                    <span className="rm-title">{title}</span>
+                    {cpName}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </PhaseFold>
+    </li>
   );
 }
