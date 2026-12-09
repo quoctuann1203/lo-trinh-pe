@@ -69,4 +69,23 @@ export function useProgress() {
   };
 }
 
-export const topicKey = (week: number, slug: string) => `${week}/${slug}`;
+/** Khoá tiến độ của một chủ đề: `<id đơn vị>/<slug>`, ví dụ `2/vitest` hay `k1/closure`. */
+export const topicKey = (unitId: string, slug: string) => `${unitId}/${slug}`;
+
+/** Một đơn vị đã soạn (tuần hoặc khởi động) và slug các chủ đề của nó, theo thứ tự học. */
+export type UnitSlugs = { id: string; label: string; href: string; slugs: string[] };
+
+/**
+ * Đơn vị đang học. Bắt đầu từ đơn vị xa nhất đã có chủ đề đánh dấu hiểu, lấy đơn vị đầu tiên từ đó
+ * còn chủ đề chưa hiểu. Người đã học tuần 2 mà bỏ qua phần khởi động sẽ không bị kéo về K1.
+ * Chưa học gì thì là đơn vị đầu tiên; xong hết thì là đơn vị cuối.
+ */
+export function currentUnit(units: UnitSlugs[], done: Record<string, boolean>): UnitSlugs {
+  const hasDone = (u: UnitSlugs) => u.slugs.some((s) => done[topicKey(u.id, s)]);
+  let from = 0;
+  units.forEach((u, i) => {
+    if (hasDone(u)) from = i;
+  });
+  const next = units.slice(from).find((u) => u.slugs.some((s) => !done[topicKey(u.id, s)]));
+  return next ?? units[units.length - 1];
+}

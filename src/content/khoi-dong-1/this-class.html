@@ -1,0 +1,137 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><code>this</code> là object mà hàm đang được gọi "trên" nó, và nó được quyết định <strong>lúc gọi</strong>, không phải lúc viết. Arrow function không có <code>this</code> riêng, nó mượn <code>this</code> của chỗ bao quanh. <code>class</code> là cách viết gọn cho cơ chế prototype: các object dùng chung method qua một object mẫu.</p>
+<p>Hình dung câu "lớp của tôi" trên một tờ phiếu. Cô Lan đọc thì là lớp 9A, thầy Hùng đọc thì là lớp 8B. Câu chữ không đổi; ai cầm phiếu đọc quyết định nó chỉ vào đâu. <code>this</code> là chữ "tôi" đó.</p>
+</div>
+
+<h2>Vì sao phải hiểu <code>this</code></h2>
+<p>Lỗi hay gặp nhất: một method chạy đúng khi gọi trực tiếp, nhưng hỏng khi đem đi truyền làm callback.</p>
+<pre><code>class SoHocPhi {
+  constructor(gia) { this.gia = gia; }
+  tinh(soBuoi) { return soBuoi * this.gia; }
+}
+
+const so = new SoHocPhi(150000);
+console.log(so.tinh(8));               // 1200000
+console.log([8, 10].map(so.tinh));     // TypeError: Cannot read properties of undefined (reading 'gia')</code></pre>
+<p>Cùng một hàm <code>tinh</code>. Lần đầu được gọi là <code>so.tinh(8)</code>, nên <code>this</code> là <code>so</code>. Lần sau <code>map</code> gọi nó như một hàm trơn, không có object đứng trước dấu chấm, nên <code>this</code> là <code>undefined</code>.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt><code>this</code></dt><dd>Giá trị đặc biệt trong một hàm, trỏ tới object mà hàm được gọi trên đó. Quyết định lúc gọi.</dd>
+<dt>Method</dt><dd>Hàm nằm làm thuộc tính của một object, thường được gọi kiểu <code>obj.method()</code>.</dd>
+<dt><code>bind</code></dt><dd>Tạo hàm mới có <code>this</code> cố định: <code>so.tinh.bind(so)</code>.</dd>
+<dt><code>call</code>, <code>apply</code></dt><dd>Gọi hàm ngay với <code>this</code> chỉ định: <code>tinh.call(so, 8)</code>.</dd>
+<dt>Prototype</dt><dd>Object mà một object khác "dựa vào": không tìm thấy thuộc tính trên object thì JavaScript tìm tiếp trên prototype của nó.</dd>
+<dt>Prototype chain</dt><dd>Chuỗi prototype nối nhau, kết thúc ở <code>Object.prototype</code> rồi <code>null</code>.</dd>
+<dt>Class</dt><dd>Cú pháp khai báo hàm tạo (constructor) và các method dùng chung trên prototype.</dd>
+<dt>Strict mode</dt><dd>Chế độ chạy chặt hơn, có sẵn trong ES module và thân class. Ở đây hàm gọi trơn có <code>this</code> là <code>undefined</code>.</dd>
+</dl>
+
+<h2><code>this</code> được quyết định thế nào</h2>
+<ol class="steps">
+<li><strong>Arrow function?</strong> Bỏ qua mọi quy tắc dưới: <code>this</code> là <code>this</code> của scope bao quanh nơi arrow được viết.</li>
+<li><strong>Gọi bằng <code>new</code>?</strong> <code>this</code> là object mới vừa được tạo.</li>
+<li><strong>Gọi bằng <code>call</code>, <code>apply</code>, hoặc là hàm đã <code>bind</code>?</strong> <code>this</code> là object được chỉ định.</li>
+<li><strong>Gọi dạng <code>obj.ham()</code>?</strong> <code>this</code> là <code>obj</code>, object đứng ngay trước dấu chấm.</li>
+<li><strong>Gọi trơn <code>ham()</code>?</strong> Trong strict mode (ES module, class), <code>this</code> là <code>undefined</code>.</li>
+</ol>
+<p>Câu hỏi để tự hỏi: "lúc dòng này <em>chạy</em>, có object nào đứng trước dấu chấm không?" Truyền <code>so.tinh</code> đi là chỉ truyền hàm, dấu chấm và <code>so</code> ở lại.</p>
+
+<h2>Ba cách giữ <code>this</code> khi truyền method</h2>
+<pre><code>[8, 10].map(so.tinh.bind(so));           // 1. bind
+[8, 10].map((n) =&gt; so.tinh(n));          // 2. bọc trong arrow, gọi lại dạng so.tinh()
+
+class SoHocPhi2 {
+  constructor(gia) { this.gia = gia; }
+  tinh = (soBuoi) =&gt; soBuoi * this.gia;  // 3. class field là arrow: this cố định theo từng object
+}</code></pre>
+<p>Cách 3 tiện nhưng mỗi object có một bản hàm riêng thay vì dùng chung một method trên prototype. Với vài object thì không sao; với hàng triệu object thì tốn bộ nhớ.</p>
+
+<h2>Class thật ra là gì</h2>
+<pre><code>class HocSinh {
+  #diem = [];                               // trường riêng: chỉ code trong class đọc được
+  constructor(ten, lop) { this.ten = ten; this.lop = lop; }
+  themDiem(d) { this.#diem.push(d); return this; }
+  diemTrungBinh() {
+    return this.#diem.reduce((a, b) =&gt; a + b, 0) / this.#diem.length;
+  }
+  static tuDong(s) { const [ten, lop] = s.split(','); return new HocSinh(ten, lop); }
+}
+
+const an = new HocSinh('An', '9A');
+console.log(typeof HocSinh);                                  // "function"
+console.log(Object.getPrototypeOf(an) === HocSinh.prototype); // true
+console.log(an.hasOwnProperty('themDiem'));                   // false: method nằm trên prototype</code></pre>
+<p><code>new HocSinh(...)</code> làm bốn việc: tạo object rỗng, nối prototype của nó tới <code>HocSinh.prototype</code>, chạy constructor với <code>this</code> là object đó, rồi trả object về. Gọi <code>an.themDiem(9)</code>: JavaScript không thấy <code>themDiem</code> trên <code>an</code>, đi lên prototype và thấy ở đó, rồi gọi với <code>this</code> là <code>an</code>. Một nghìn học sinh dùng chung đúng một hàm <code>themDiem</code>.</p>
+
+<h2>Làm thử: đoán trước rồi chạy</h2>
+<p>Tạo <code>this.mjs</code>, ghi dự đoán, rồi chạy.</p>
+<pre><code>const lop = {
+  ten: '9A',
+  chao() { return `Lớp ${this?.ten}`; },
+  chaoArrow: () =&gt; `Lớp ${this?.ten}`,
+};
+
+console.log(lop.chao());
+const tach = lop.chao;
+console.log(tach());
+console.log(lop.chaoArrow());
+console.log(tach.call({ ten: '8B' }));
+
+class Dem {
+  n = 0;
+  tang() { this.n++; }
+}
+const d = new Dem();
+d.tang();
+const t = d.tang;
+try { t(); } catch (e) { console.log(e.constructor.name); }
+console.log(d.n, typeof Dem.prototype.tang);</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>Lớp 9A
+Lớp undefined
+Lớp undefined
+Lớp 8B
+TypeError
+1 function</code></pre>
+<p><code>chaoArrow</code> được viết ở đầu file module, nơi <code>this</code> là <code>undefined</code>. Đặt arrow làm method của object literal không làm nó có <code>this</code> là object đó.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Hầu hết code server trong lộ trình viết bằng hàm và object thường, ít dùng class. Nhưng bạn sẽ gặp class ở những chỗ này:</p>
+<ul>
+<li><strong>Lớp lỗi riêng</strong> ở tuần 1: <code>class AppError extends Error</code>, gọi <code>super(message)</code> trong constructor.</li>
+<li><strong>Thư viện</strong>: <code>new Hono()</code>, <code>new Pool()</code> của PostgreSQL ở tuần 5. Truyền <code>pool.query</code> đi như callback mà không bind là đúng lỗi ở đầu bài.</li>
+<li><strong>Date, Map, Set</strong>: đều là class có sẵn, nên <code>typeof new Date()</code> là <code>"object"</code>.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"<code>this</code> trỏ tới object chứa hàm."</span><span class="fix">Trỏ tới object đứng trước dấu chấm lúc gọi. Tách method ra gọi trơn là mất.</span></p>
+<p><span class="wrong">"Arrow function lấy <code>this</code> là object mà nó làm method."</span><span class="fix">Arrow lấy this của scope bao quanh lúc được viết, không quan tâm nó nằm trong object nào.</span></p>
+<p><span class="wrong">"JavaScript có class nên kế thừa giống Java."</span><span class="fix">Class chỉ là cú pháp trên prototype. Method nằm trên một object mẫu dùng chung, tìm qua prototype chain.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>setTimeout(so.tinh, 0)</code> có giữ được <code>this</code> không?</summary><div><p>Không. <code>setTimeout</code> nhận hàm và về sau gọi nó trơn, không có <code>so.</code> phía trước. Dùng <code>setTimeout(() =&gt; so.tinh(8), 0)</code> hoặc <code>bind</code>.</p></div></details>
+<details><summary>Method của class nằm ở đâu: trên từng object hay ở chỗ khác?</summary><div><p>Trên <code>TenClass.prototype</code>, dùng chung cho mọi object. Chỉ thuộc tính gán trong constructor hoặc class field mới nằm trên từng object.</p></div></details>
+<details><summary>Trong một callback <code>forEach</code> bên trong method, muốn dùng <code>this</code> của method thì viết callback thế nào?</summary><div><p>Viết bằng arrow function. Arrow không có <code>this</code> riêng nên dùng <code>this</code> của method bao quanh. Viết bằng <code>function</code> thường thì <code>this</code> là <code>undefined</code>.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary><code>this</code> trong JavaScript được xác định thế nào?</summary><div><p>Lúc gọi hàm, theo thứ tự: arrow function lấy <code>this</code> của scope bao quanh; gọi bằng <code>new</code> thì là object mới; <code>call</code>/<code>apply</code>/<code>bind</code> thì là object chỉ định; gọi <code>obj.f()</code> thì là <code>obj</code>; gọi trơn thì <code>undefined</code> trong strict mode.</p></div></details>
+<details><summary>Prototypal inheritance là gì?</summary><div><p>Mỗi object có một liên kết tới object prototype. Đọc một thuộc tính không có trên object thì JavaScript tìm tiếp trên prototype, rồi prototype của prototype, tới <code>null</code>. Class và <code>extends</code> là cú pháp dựng chuỗi đó.</p></div></details>
+<details><summary><code>bind</code>, <code>call</code>, <code>apply</code> khác nhau thế nào?</summary><div><p><code>call</code> và <code>apply</code> gọi hàm ngay với <code>this</code> chỉ định; <code>call</code> nhận tham số rời, <code>apply</code> nhận một mảng. <code>bind</code> không gọi, mà trả về hàm mới có <code>this</code> cố định để gọi sau.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li><code>this</code> do cách gọi quyết định: object trước dấu chấm, <code>new</code>, hoặc <code>bind</code>. Gọi trơn trong module là <code>undefined</code>.</li>
+<li>Arrow function không có <code>this</code> riêng, nó dùng <code>this</code> của nơi được viết.</li>
+<li>Class là cú pháp trên prototype: method nằm trên một object mẫu, mọi instance dùng chung.</li>
+</ol>
+</div>

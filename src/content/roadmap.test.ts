@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
-import { TOTAL_WEEKS, weeks } from '@/lib/content';
-import { phases } from './roadmap';
+import { TOTAL_WARMUPS, TOTAL_WEEKS, warmups, weeks } from '@/lib/content';
+import { phases, warmupPhase } from './roadmap';
 
 describe('lộ trình', () => {
   const all = phases.flatMap((p) => p.weeks);
@@ -18,6 +18,13 @@ describe('lộ trình', () => {
   test('tuần đã soạn nằm trong lộ trình', () => {
     const numbers = new Set(all.map((w) => w.number));
     for (const w of weeks) expect(numbers.has(w.number)).toBe(true);
+  });
+
+  test('giai đoạn khởi động có đủ K1 tới TOTAL_WARMUPS, tuần khởi động đã soạn nằm trong đó', () => {
+    const nums = warmupPhase.weeks.map((w) => w.number);
+    expect(nums).toEqual(Array.from({ length: TOTAL_WARMUPS }, (_, i) => i + 1));
+    for (const w of warmups) expect(nums).toContain(w.number);
+    for (const w of warmupPhase.weeks) expect(w.checkpoint).toBeUndefined();
   });
 
   test('đủ mọi checkpoint của roadmap.sh/full-stack, đúng thứ tự', () => {

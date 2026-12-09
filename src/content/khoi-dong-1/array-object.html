@@ -1,0 +1,138 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><code>map</code> biến mỗi phần tử thành một phần tử mới, <code>filter</code> giữ lại phần tử thoả điều kiện, <code>reduce</code> gộp cả mảng thành một giá trị. Cả ba trả về kết quả mới và để mảng gốc yên, nên đọc một dòng là biết nó làm gì.</p>
+<p>Hình dung xếp phiếu thu học phí: <code>filter</code> là rút ra những phiếu của lớp 9A, <code>map</code> là chép số tiền của từng phiếu ra một tờ nháp, <code>reduce</code> là cộng dồn tờ nháp đó thành một con số tổng. Chồng phiếu gốc vẫn nguyên.</p>
+</div>
+
+<h2>Vì sao không viết vòng <code>for</code> cho mọi thứ</h2>
+<p>Vòng <code>for</code> làm được tất cả, nên đọc nó bạn phải chạy cả vòng trong đầu mới biết nó đang lọc, đang đổi hay đang cộng:</p>
+<pre><code>let tong = 0;
+const ketQua = [];
+for (let i = 0; i &lt; hoaDon.length; i++) {
+  if (hoaDon[i].lop === '9A' &amp;&amp; hoaDon[i].trangThai !== 'da-dong') {
+    tong += hoaDon[i].soTien;
+    ketQua.push(hoaDon[i].tenHocSinh);
+  }
+}</code></pre>
+<pre><code>const chuaDong9A = hoaDon.filter((h) =&gt; h.lop === '9A' &amp;&amp; h.trangThai !== 'da-dong');
+const tong = chuaDong9A.reduce((s, h) =&gt; s + h.soTien, 0);
+const ten = chuaDong9A.map((h) =&gt; h.tenHocSinh);</code></pre>
+<p>Bản dưới mỗi dòng làm một việc và tên method nói luôn việc đó. Ở tuần 3 bạn sẽ thấy SQL nghĩ theo đúng cách này: <code>WHERE</code> là filter, <code>SELECT</code> cột là map, <code>SUM</code> và <code>GROUP BY</code> là reduce.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt><code>map(fn)</code></dt><dd>Mảng mới cùng độ dài, mỗi phần tử là <code>fn(phanTu)</code>.</dd>
+<dt><code>filter(fn)</code></dt><dd>Mảng mới chỉ gồm phần tử mà <code>fn</code> trả truthy.</dd>
+<dt><code>reduce(fn, khoiDau)</code></dt><dd>Gộp mảng thành một giá trị. <code>fn(tichLuy, phanTu)</code> trả về giá trị tích luỹ mới.</dd>
+<dt><code>find</code>, <code>some</code>, <code>every</code></dt><dd>Phần tử đầu tiên thoả điều kiện; có ít nhất một phần tử thoả không; mọi phần tử đều thoả không.</dd>
+<dt>Destructuring</dt><dd>Lấy thuộc tính hay phần tử ra biến: <code>const { ten, lop } = hs</code>.</dd>
+<dt>Spread</dt><dd><code>...</code> trải các phần tử hay thuộc tính vào mảng hay object mới.</dd>
+<dt><code>?.</code> và <code>??</code></dt><dd>Optional chaining: dừng và trả <code>undefined</code> nếu bên trái là null/undefined. Nullish coalescing: lấy bên phải chỉ khi bên trái là null/undefined.</dd>
+</dl>
+
+<h2><code>reduce</code> chạy thế nào</h2>
+<ol class="steps">
+<li><strong>Bắt đầu</strong> với giá trị tích luỹ là <code>khoiDau</code>, ví dụ <code>0</code>.</li>
+<li><strong>Với mỗi phần tử</strong>, gọi <code>fn(tichLuy, phanTu)</code>.</li>
+<li><strong>Giá trị fn trả về</strong> trở thành <code>tichLuy</code> của lần gọi tiếp theo.</li>
+<li><strong>Hết mảng</strong>, <code>reduce</code> trả về <code>tichLuy</code> cuối cùng.</li>
+</ol>
+<pre><code>[800000, 600000, 750000].reduce((s, x) =&gt; s + x, 0);
+// s=0       x=800000 → 800000
+// s=800000  x=600000 → 1400000
+// s=1400000 x=750000 → 2150000</code></pre>
+<p>Luôn truyền giá trị khởi đầu. Không có nó, <code>reduce</code> lấy phần tử đầu làm khởi đầu, và với mảng rỗng thì ném <code>TypeError: Reduce of empty array with no initial value</code>, đúng vào ngày lớp chưa có hoá đơn nào.</p>
+
+<h2>Object: đọc, cập nhật, nhóm</h2>
+<pre><code>const hs = { ten: 'An', lop: '9A', phuHuynh: { sdt: '0900000001' } };
+
+const { ten, lop: tenLop, giamGia = 0 } = hs;     // đổi tên và giá trị mặc định
+const daChuyen = { ...hs, lop: '9B' };             // object mới, hs không đổi
+const sdt = hs.phuHuynh?.sdt;                       // không ném lỗi nếu phuHuynh thiếu
+
+Object.entries({ '9A': 3, '9B': 2 });               // [ [ '9A', 3 ], [ '9B', 2 ] ]
+Object.fromEntries([['9A', 3]]);                    // { '9A': 3 }
+Object.groupBy(hoaDon, (h) =&gt; h.lop);               // { '9A': [...], '9B': [...] }, Node 21 trở lên</code></pre>
+
+<h2><code>||</code> và <code>??</code></h2>
+<pre><code>const soBuoi = 0;
+soBuoi || 8;   // 8: 0 là falsy nên bị thay
+soBuoi ?? 8;   // 0: chỉ thay khi là null hoặc undefined</code></pre>
+<p>Với số tiền, số buổi, giảm giá, giá trị <code>0</code> là hợp lệ. Dùng <code>??</code> để đặt mặc định, đừng dùng <code>||</code>.</p>
+
+<h2>Làm thử: đoán trước rồi chạy</h2>
+<p>Tạo <code>mang.mjs</code>, ghi dự đoán, rồi chạy.</p>
+<pre><code>const hoaDon = [
+  { hs: 'An',   lop: '9A', soTien: 800000, daDong: true },
+  { hs: 'Bình', lop: '9A', soTien: 800000, daDong: false },
+  { hs: 'Chi',  lop: '9B', soTien: 600000, daDong: false },
+];
+
+console.log(hoaDon.filter((h) =&gt; !h.daDong).map((h) =&gt; h.hs));
+console.log(hoaDon.reduce((s, h) =&gt; s + h.soTien, 0));
+console.log(hoaDon.some((h) =&gt; h.lop === '9C'), hoaDon.every((h) =&gt; h.soTien &gt; 0));
+console.log(hoaDon.find((h) =&gt; h.lop === '9B')?.hs);
+
+const theoLop = hoaDon.reduce((acc, h) =&gt; {
+  acc[h.lop] = (acc[h.lop] ?? 0) + h.soTien;
+  return acc;
+}, {});
+console.log(theoLop);
+
+console.log([10, 9, 1].sort(), [10, 9, 1].toSorted((a, b) =&gt; a - b));
+console.log(hoaDon.forEach((h) =&gt; h.hs));</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>[ 'Bình', 'Chi' ]
+2200000
+false true
+Chi
+{ '9A': 1600000, '9B': 600000 }
+[ 1, 10, 9 ] [ 1, 9, 10 ]
+undefined</code></pre>
+<p><code>sort()</code> không có hàm so sánh thì đổi mọi phần tử sang chuỗi rồi so theo bảng chữ, nên <code>"10"</code> đứng trước <code>"9"</code>. <code>forEach</code> luôn trả <code>undefined</code>: nó dùng để làm việc gì đó với từng phần tử, không dùng để tạo mảng.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Đây là phần lõi của <code>so-hoc-phi.mjs</code> bạn viết vào Thứ Bảy:</p>
+<pre><code>export function tongHocPhi(ds) {
+  return ds.reduce((s, h) =&gt; s + h.soTien, 0);
+}
+
+export function apGiamGia(ds, phanTram) {
+  return ds.map((h) =&gt; ({ ...h, soTien: Math.round(h.soTien * (100 - phanTram) / 100) }));
+}
+
+export function nhomTheoLop(ds) {
+  return ds.reduce((acc, h) =&gt; ({ ...acc, [h.lop]: [...(acc[h.lop] ?? []), h] }), {});
+}</code></pre>
+<p><code>nhomTheoLop</code> ở trên tạo object mới ở mỗi bước, dễ đọc nhưng chậm dần khi mảng lớn (mỗi lần spread chép lại cả object). Với vài trăm hoá đơn thì không sao; với vài trăm nghìn dòng thì dùng <code>Object.groupBy</code> hoặc sửa <code>acc</code> tại chỗ như ví dụ <code>theoLop</code>, vì <code>acc</code> là object do chính reduce tạo ra, không phải input của ai.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"<code>[10, 9, 1].sort()</code> ra <code>[1, 9, 10]</code>."</span><span class="fix">Ra [1, 10, 9]: mặc định so như chuỗi. Số phải truyền (a, b) =&gt; a - b.</span></p>
+<p><span class="wrong">"Dùng <code>map</code> để duyệt mảng cho gọn."</span><span class="fix">map để tạo mảng mới. Chỉ cần làm gì đó với từng phần tử thì dùng for...of hoặc forEach.</span></p>
+<p><span class="wrong">"<code>x || mặcĐịnh</code> là cách đặt giá trị mặc định."</span><span class="fix">Nó thay cả 0 và "". Dùng x ?? mặcĐịnh.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>[].reduce((s, x) =&gt; s + x)</code> ra gì?</summary><div><p>Ném <code>TypeError</code> vì mảng rỗng và không có giá trị khởi đầu. Viết <code>[].reduce((s, x) =&gt; s + x, 0)</code> thì ra <code>0</code>.</p></div></details>
+<details><summary>Lấy tên học sinh đầu tiên của lớp 9B, không có thì ra chuỗi "Chưa có". Viết một dòng.</summary><div><p><code>ds.find((h) =&gt; h.lop === '9B')?.hs ?? 'Chưa có'</code>.</p></div></details>
+<details><summary>Cập nhật trạng thái hoá đơn có <code>id === 7</code> thành đã đóng mà không sửa mảng gốc.</summary><div><p><code>ds.map((h) =&gt; (h.id === 7 ? { ...h, daDong: true } : h))</code>. Các hoá đơn khác giữ nguyên object cũ, chỉ hoá đơn 7 là object mới.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary><code>map</code>, <code>filter</code>, <code>reduce</code> khác nhau thế nào? Khi nào dùng vòng <code>for</code>?</summary><div><p><code>map</code> đổi từng phần tử, giữ độ dài; <code>filter</code> giữ phần tử thoả điều kiện; <code>reduce</code> gộp thành một giá trị. Dùng <code>for</code> khi cần dừng sớm bằng <code>break</code>, khi có <code>await</code> tuần tự trong vòng lặp, hoặc khi đo được là vòng lặp này nóng và cần nhanh hơn.</p></div></details>
+<details><summary><code>forEach</code> và <code>map</code> khác gì?</summary><div><p><code>map</code> trả mảng mới từ giá trị callback trả về. <code>forEach</code> trả <code>undefined</code> và chỉ dùng cho tác dụng phụ. Cả hai đều không dừng được giữa chừng và không chờ <code>await</code> bên trong callback.</p></div></details>
+<details><summary><code>??</code> khác <code>||</code> thế nào?</summary><div><p><code>||</code> lấy vế phải khi vế trái là bất kỳ giá trị falsy nào, kể cả <code>0</code> và <code>""</code>. <code>??</code> chỉ lấy vế phải khi vế trái là <code>null</code> hoặc <code>undefined</code>.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li><code>filter</code> để chọn, <code>map</code> để đổi, <code>reduce</code> để gộp. Cả ba trả giá trị mới, mảng gốc không đổi.</li>
+<li>Luôn truyền giá trị khởi đầu cho <code>reduce</code>; luôn truyền hàm so sánh khi sort số.</li>
+<li>Cập nhật object bằng <code>{ ...obj, truong: moi }</code>; đặt mặc định bằng <code>??</code>, không bằng <code>||</code>.</li>
+</ol>
+</div>

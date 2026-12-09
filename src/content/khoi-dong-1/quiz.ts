@@ -1,0 +1,320 @@
+import type { WeekQuiz } from '../types';
+
+export const quiz: WeekQuiz = {
+  'gia-tri-kieu': [
+    {
+      q: '<code>"5" + 1</code> và <code>"5" - 1</code> ra gì?',
+      correct: '<code>"51"</code> và <code>4</code>',
+      wrong: ['<code>6</code> và <code>4</code>', '<code>"51"</code> và <code>"4"</code>', 'Cả hai đều ném <code>TypeError</code> vì khác kiểu'],
+      explain: 'Phép + có một bên là chuỗi thì nối chuỗi. Phép - chỉ có nghĩa với số nên đổi "5" thành 5. JavaScript không ném lỗi khi khác kiểu, nó tự đổi kiểu.',
+    },
+    {
+      q: '<code>typeof null</code> trả về gì?',
+      correct: '<code>"object"</code>',
+      wrong: ['<code>"null"</code>', '<code>"undefined"</code>', 'Ném lỗi vì null không có kiểu'],
+      explain: 'Đây là lỗi từ phiên bản JavaScript đầu tiên, được giữ lại để không làm hỏng các trang web cũ. Kiểm null bằng <code>x === null</code>.',
+    },
+    {
+      q: 'Giá trị nào là <strong>truthy</strong>?',
+      correct: '<code>"0"</code>',
+      wrong: ['<code>0</code>', '<code>""</code>', '<code>NaN</code>'],
+      explain: 'Chỉ có 8 giá trị falsy: false, 0, -0, 0n, "", null, undefined, NaN. Chuỗi "0" không rỗng nên là truthy.',
+    },
+    {
+      q: 'Ô "số buổi" trên form để trống. <code>Number(raw)</code> trả về gì?',
+      correct: '<code>0</code>, một số hợp lệ nên lỗi dễ lọt qua',
+      wrong: ['<code>NaN</code>, nên phép tính phía sau sẽ ra NaN', '<code>undefined</code>, vì ô trống là chưa có giá trị', '<code>null</code>, vì người dùng không nhập gì'],
+      explain: '<code>Number("")</code> là 0. Code tính học phí sẽ ra 0 đồng mà không báo lỗi gì, nên phải kiểm chuỗi rỗng riêng trước khi đổi kiểu.',
+    },
+    {
+      q: '<code>NaN === NaN</code> ra gì, và kiểm NaN thế nào?',
+      correct: '<code>false</code>; dùng <code>Number.isNaN(x)</code>',
+      wrong: ['<code>true</code>; dùng <code>x === NaN</code>', '<code>false</code>; dùng <code>typeof x === "NaN"</code>', '<code>true</code>; dùng <code>x == NaN</code> cho chắc'],
+      explain: 'NaN không bằng chính nó, nên mọi phép so sánh bằng với NaN đều false. <code>typeof NaN</code> là "number". Dùng <code>Number.isNaN</code>.',
+    },
+    {
+      q: 'Vì sao nên dùng <code>===</code> thay cho <code>==</code>?',
+      correct: '<code>===</code> không đổi kiểu trước khi so, nên kết quả dễ đoán',
+      wrong: [
+        '<code>===</code> chạy nhanh hơn đáng kể nên tốt cho server',
+        '<code>==</code> chỉ dùng được với số, không dùng được với chuỗi',
+        '<code>==</code> so sánh tham chiếu còn <code>===</code> so sánh nội dung object',
+      ],
+      explain: '<code>==</code> đổi kiểu theo bảng quy tắc dài, nên <code>"" == 0</code> và <code>[] == false</code> đều true. Lý do dùng <code>===</code> là đúng nghĩa, không phải tốc độ. Với object, cả hai đều so tham chiếu.',
+    },
+  ],
+  scope: [
+    {
+      q: '<code>for (var i = 0; i &lt; 3; i++) setTimeout(() =&gt; console.log(i), 0)</code> in ra gì?',
+      correct: '3, 3, 3',
+      wrong: ['0, 1, 2', '0, 0, 0', 'undefined, undefined, undefined'],
+      explain: '<code>var</code> tạo một biến <code>i</code> cho cả vòng lặp. Ba callback chạy sau khi vòng lặp xong, lúc đó <code>i</code> đã là 3. Đổi sang <code>let</code> thì mỗi lần lặp có biến riêng, in 0, 1, 2.',
+    },
+    {
+      q: 'Trong một hàm: <code>if (true) { var x = 1; let y = 2; }</code>. Sau khối if, <code>typeof x</code> và <code>typeof y</code> là gì?',
+      correct: '<code>"number"</code> và <code>"undefined"</code>',
+      wrong: ['<code>"number"</code> và <code>"number"</code>', '<code>"undefined"</code> và <code>"undefined"</code>', '<code>"undefined"</code> và <code>"number"</code>'],
+      explain: '<code>var</code> có scope là cả hàm nên còn thấy sau khối. <code>let</code> chỉ sống trong khối; ngoài khối <code>y</code> không tồn tại, và <code>typeof</code> một tên không tồn tại trả "undefined" thay vì ném lỗi.',
+    },
+    {
+      q: 'Đọc một biến <code>let</code> trước dòng khai báo của nó thì sao?',
+      correct: 'Ném <code>ReferenceError</code> vì biến đang ở trong TDZ',
+      wrong: ['Ra <code>undefined</code>, giống hệt như khi khai báo bằng <code>var</code>', 'Ra <code>null</code> cho tới khi dòng khai báo chạy tới', 'Đọc được luôn giá trị sẽ được gán ở dòng khai báo'],
+      explain: '<code>let</code>/<code>const</code> được đăng ký từ đầu block nhưng chưa khởi tạo. Từ đầu block tới dòng khai báo là temporal dead zone, đọc là lỗi "Cannot access before initialization".',
+    },
+    {
+      q: '<code>const ds = []; ds.push(1);</code> thì sao?',
+      correct: 'Chạy được: <code>const</code> chỉ cấm gán lại biến',
+      wrong: ['Ném <code>TypeError</code> vì <code>ds</code> là hằng', 'Chạy được nhưng <code>ds</code> vẫn là mảng rỗng', 'Chỉ chạy được trong strict mode'],
+      explain: '<code>const</code> cấm viết <code>ds = ...</code>. <code>push</code> sửa mảng mà <code>ds</code> trỏ tới, không gán lại <code>ds</code>.',
+    },
+    {
+      q: 'Scope của một biến được quyết định bởi điều gì?',
+      correct: 'Vị trí đoạn code được viết trong file',
+      wrong: ['Vị trí nơi hàm chứa nó được gọi', 'Thứ tự các hàm được chạy lúc runtime', 'Biến được khai báo bằng tên dài hay ngắn'],
+      explain: 'JavaScript dùng lexical scope: đọc mã nguồn là biết hàm nào thấy biến nào, bất kể hàm được gọi từ đâu. Đây là nền của closure.',
+    },
+    {
+      q: 'Một ES module khai báo <code>const cache = new Map()</code> ở đầu file server. Biến này dùng chung cho ai?',
+      correct: 'Mọi request mà process đó xử lý',
+      wrong: ['Chỉ request đang chạy, request sau có bản mới', 'Mọi file trong project, kể cả không import nó', 'Mỗi người dùng một bản, tách theo cookie'],
+      explain: 'Biến module scope được tạo một lần khi file được nạp và sống suốt đời process. Mọi request đều đọc cùng một <code>Map</code>, nên không được để dữ liệu riêng của một người dùng vào đó.',
+    },
+  ],
+  'tham-chieu': [
+    {
+      q: '<code>const a = [1, 2]; const b = a; b.push(3);</code> Giờ <code>a</code> là gì?',
+      correct: '<code>[1, 2, 3]</code>',
+      wrong: ['<code>[1, 2]</code>', '<code>[3]</code>', 'Ném lỗi vì <code>a</code> là <code>const</code>'],
+      explain: '<code>b = a</code> chép tham chiếu, không chép mảng. Hai biến cùng trỏ vào một mảng, <code>push</code> qua biến nào cũng sửa cùng mảng đó.',
+    },
+    {
+      q: 'Hàm <code>function f(hs) { hs = { ten: "Chi" } }</code> được gọi với object của bạn. Object của bạn có đổi không?',
+      correct: 'Không: hàm chỉ gán lại tham số của nó',
+      wrong: ['Có: object được truyền theo tham chiếu nên bị thay', 'Có, nhưng chỉ thuộc tính <code>ten</code> bị thay', 'Không, vì object luôn được chép sâu khi truyền vào hàm'],
+      explain: 'Tham số nhận bản chép của tham chiếu. Gán lại tham số chỉ đổi biến cục bộ đó. Nếu hàm viết <code>hs.ten = "Chi"</code> thì người gọi mới thấy.',
+    },
+    {
+      q: '<code>{ a: 1 } === { a: 1 }</code> ra gì?',
+      correct: '<code>false</code>',
+      wrong: ['<code>true</code>', 'Ném <code>SyntaxError</code>', '<code>undefined</code>'],
+      explain: '<code>===</code> với object so xem có phải cùng một object không. Hai object literal là hai object khác nhau, dù nội dung giống nhau.',
+    },
+    {
+      q: 'Method nào <strong>sửa mảng gốc</strong>?',
+      correct: '<code>sort</code>',
+      wrong: ['<code>toSorted</code>', '<code>filter</code>', '<code>slice</code>'],
+      explain: '<code>sort</code>, <code>reverse</code>, <code>splice</code>, <code>push</code> sửa tại chỗ. <code>toSorted</code>, <code>filter</code>, <code>slice</code>, <code>map</code> trả mảng mới.',
+    },
+    {
+      q: '<code>const nong = { ...hs }; nong.diaChi.quan = "Cầu Giấy";</code> Điều gì xảy ra với <code>hs</code>?',
+      correct: '<code>hs.diaChi.quan</code> cũng thành "Cầu Giấy"',
+      wrong: ['<code>hs</code> không đổi vì spread tạo bản sao', 'Ném lỗi vì <code>nong</code> chỉ đọc được', '<code>hs.diaChi</code> bị xoá khỏi <code>hs</code>'],
+      explain: 'Spread là bản sao nông: chỉ tầng ngoài là mới, <code>diaChi</code> vẫn là cùng một object. Muốn tách mọi tầng thì dùng <code>structuredClone</code>.',
+    },
+    {
+      q: 'Cách nào tạo bản sao sâu mà giữ được <code>Date</code>?',
+      correct: '<code>structuredClone(obj)</code>',
+      wrong: ['<code>JSON.parse(JSON.stringify(obj))</code>', '<code>Object.assign({}, obj)</code>', '<code>Object.freeze(obj)</code>'],
+      explain: 'JSON biến Date thành chuỗi và bỏ mất undefined. <code>Object.assign</code> chỉ chép nông. <code>Object.freeze</code> không chép gì, chỉ khoá tầng ngoài.',
+    },
+  ],
+  ham: [
+    {
+      q: '<code>setTimeout(inHoaDon(), 1000)</code> làm gì?',
+      correct: 'Gọi <code>inHoaDon</code> ngay, rồi đưa kết quả của nó cho <code>setTimeout</code>',
+      wrong: ['Gọi <code>inHoaDon</code> sau đúng 1 giây', 'Gọi <code>inHoaDon</code> mỗi giây một lần', 'Không làm gì vì <code>setTimeout</code> bỏ qua ngoặc'],
+      explain: 'Có ngoặc là gọi hàm. Muốn hẹn giờ thì truyền chính hàm: <code>setTimeout(inHoaDon, 1000)</code>.',
+    },
+    {
+      q: '<code>["1", "2", "3"].map(parseInt)</code> ra gì?',
+      correct: '<code>[1, NaN, NaN]</code>',
+      wrong: ['<code>[1, 2, 3]</code>', '<code>["1", "2", "3"]</code>', '<code>[NaN, NaN, NaN]</code>'],
+      explain: '<code>map</code> gọi callback với (phần tử, chỉ số, mảng). <code>parseInt</code> hiểu tham số thứ hai là cơ số: <code>parseInt("2", 1)</code> và <code>parseInt("3", 2)</code> đều là NaN.',
+    },
+    {
+      q: '<code>const f = () =&gt; { ten: "An" }; f()</code> trả về gì?',
+      correct: '<code>undefined</code>',
+      wrong: ['<code>{ ten: "An" }</code>', '<code>"An"</code>', 'Ném <code>SyntaxError</code>'],
+      explain: 'Ngoặc nhọn sau <code>=&gt;</code> mở thân hàm, và thân hàm không có return. Muốn trả object thì bọc trong ngoặc tròn: <code>() =&gt; ({ ten: "An" })</code>.',
+    },
+    {
+      q: 'Câu nào đúng về callback?',
+      correct: 'Là hàm truyền cho hàm khác gọi; chạy ngay hay chạy sau là tuỳ hàm nhận',
+      wrong: ['Luôn chạy bất đồng bộ, sau khi toàn bộ code đồng bộ hiện tại đã chạy xong', 'Chỉ dùng được với <code>setTimeout</code>, sự kiện và các hàm đọc ghi file', 'Phải viết bằng arrow function thì mới truyền làm callback được cho hàm khác'],
+      explain: 'Callback của <code>map</code> chạy đồng bộ ngay lập tức. Callback của <code>setTimeout</code> chạy sau qua event loop. Hàm thường hay arrow đều làm callback được.',
+    },
+    {
+      q: 'Hàm nào là <strong>hàm bậc cao</strong>?',
+      correct: '<code>(rate) =&gt; (soBuoi) =&gt; soBuoi * rate</code>',
+      wrong: ['<code>(a, b) =&gt; a + b</code>', '<code>function chao() { return "xin chào"; }</code>', '<code>const gia = 150000</code>'],
+      explain: 'Hàm bậc cao nhận hàm làm tham số hoặc trả về hàm. Hàm đầu tiên trả về một hàm mới.',
+    },
+    {
+      q: 'Hàm thuần (pure function) là hàm thế nào?',
+      correct: 'Cùng input luôn cùng output, và không có tác dụng phụ',
+      wrong: ['Hàm không nhận tham số nào nên luôn trả cùng một kết quả', 'Hàm viết bằng arrow function, không dùng từ khoá function', 'Hàm chỉ được gọi đúng một lần trong suốt chương trình'],
+      explain: 'Không sửa biến ngoài, không ghi file, không gọi mạng; chỉ tính và trả về. Nhờ vậy dễ test và gọi lại bao nhiêu lần cũng an toàn.',
+    },
+  ],
+  closure: [
+    {
+      q: 'Closure là gì?',
+      correct: 'Hàm cùng với các biến của scope nơi nó được tạo',
+      wrong: ['Hàm tự đóng lại và không gọi được nữa sau lần chạy đầu', 'Một object có các trường riêng bắt đầu bằng dấu <code>#</code>', 'Cách đóng kết nối database và giải phóng tài nguyên khi tắt server'],
+      explain: 'Hàm mang theo bảng biến của nơi nó được tạo, nên vẫn đọc và sửa được các biến đó sau khi hàm ngoài đã return.',
+    },
+    {
+      q: '<code>const c1 = makeCounter(), c2 = makeCounter(); c1(); c1();</code> Gọi <code>c2()</code> ra gì (mỗi lần gọi tăng rồi trả số đếm)?',
+      correct: '<code>1</code>',
+      wrong: ['<code>3</code>', '<code>2</code>', '<code>0</code>'],
+      explain: 'Mỗi lần gọi <code>makeCounter</code> tạo một bảng biến mới với <code>dem = 0</code>. Hai bộ đếm không dùng chung biến.',
+    },
+    {
+      q: '<code>let gia = 150000; const tinh = (n) =&gt; n * gia; gia = 200000;</code> <code>tinh(8)</code> ra gì?',
+      correct: '<code>1600000</code>',
+      wrong: ['<code>1200000</code>', '<code>NaN</code>', 'Ném lỗi vì <code>gia</code> đã bị gán lại'],
+      explain: 'Closure giữ chính biến, không giữ ảnh chụp giá trị lúc hàm được tạo. Khi gọi, nó đọc giá trị hiện tại là 200000.',
+    },
+    {
+      q: '<code>makeCounter</code> trả về <code>{ tang, xem }</code> và giữ <code>dem</code> trong closure. <code>c.dem</code> ra gì?',
+      correct: '<code>undefined</code>',
+      wrong: ['Số đếm hiện tại', '<code>0</code>', 'Ném <code>ReferenceError</code>'],
+      explain: '<code>dem</code> không phải thuộc tính của object trả về, nó nằm trong closure. Từ ngoài chỉ đọc được qua <code>xem()</code>: đó là trạng thái riêng.',
+    },
+    {
+      q: 'Middleware <code>canQuyen("write")</code> trả về <code>async (c, next) =&gt; {...}</code>. Vì sao middleware biết quyền cần kiểm là "write"?',
+      correct: 'Nó là closure, giữ tham số <code>quyen</code> của lần gọi <code>canQuyen</code>',
+      wrong: ['Hono tự truyền "write" vào qua tham số <code>c</code>', 'Chuỗi "write" được lưu vào biến toàn cục', 'Node đọc lại tham số từ call stack của lần gọi trước'],
+      explain: 'Gọi <code>canQuyen("write")</code> tạo bảng biến có <code>quyen = "write"</code>, và hàm middleware trả về giữ bảng đó. Hono chỉ gọi middleware với <code>(c, next)</code>.',
+    },
+    {
+      q: 'Closure có thể gây rò rỉ bộ nhớ khi nào?',
+      correct: 'Khi closure sống lâu và giữ tham chiếu tới dữ liệu lớn không còn dùng',
+      wrong: ['Khi khai báo quá nhiều biến <code>let</code> bên trong một hàm lồng nhiều tầng', 'Mỗi lần gọi một hàm lồng trong hàm khác đều để lại một ít bộ nhớ không thu hồi', 'Khi dùng closure bên trong method của một class, vì class giữ this mãi'],
+      explain: 'Biến mà closure tham chiếu tới không được giải phóng chừng nào closure còn sống. Một listener không bao giờ gỡ, giữ một mảng lớn, giữ mảng đó suốt đời process.',
+    },
+  ],
+  'this-class': [
+    {
+      q: '<code>const tach = so.tinh; tach(8)</code> trong một ES module, <code>tinh</code> dùng <code>this.gia</code>. Chuyện gì xảy ra?',
+      correct: 'Ném <code>TypeError</code> vì <code>this</code> là <code>undefined</code>',
+      wrong: ['Chạy đúng vì <code>tinh</code> vẫn thuộc về <code>so</code>', 'Trả <code>NaN</code> vì <code>this</code> là object toàn cục', 'Trả <code>undefined</code> mà không báo lỗi gì'],
+      explain: 'Gọi trơn thì không có object trước dấu chấm. Trong strict mode, <code>this</code> là undefined, và đọc <code>undefined.gia</code> ném TypeError.',
+    },
+    {
+      q: 'Arrow function lấy <code>this</code> từ đâu?',
+      correct: 'Từ scope bao quanh nơi arrow được viết',
+      wrong: ['Từ object mà arrow là thuộc tính của nó', 'Từ object đứng trước dấu chấm lúc gọi', 'Luôn là object toàn cục <code>globalThis</code>'],
+      explain: 'Arrow không có <code>this</code> riêng. Arrow viết làm method của object literal ở đầu module sẽ có <code>this</code> là undefined, không phải object đó.',
+    },
+    {
+      q: 'Method khai báo trong class (không phải class field) nằm ở đâu?',
+      correct: 'Trên <code>TenClass.prototype</code>, mọi instance dùng chung',
+      wrong: ['Trên từng instance, mỗi object một bản', 'Trên chính hàm class như thuộc tính static', 'Trong một closure riêng của constructor'],
+      explain: 'Gọi <code>an.themDiem()</code>: không thấy trên <code>an</code> thì JavaScript tìm lên prototype và thấy ở đó. Một nghìn instance dùng chung một hàm.',
+    },
+    {
+      q: '<code>typeof class HocSinh {}</code> là gì?',
+      correct: '<code>"function"</code>',
+      wrong: ['<code>"class"</code>', '<code>"object"</code>', '<code>"prototype"</code>'],
+      explain: 'Class là cú pháp cho một hàm tạo (constructor) cộng các method trên prototype của nó.',
+    },
+    {
+      q: 'Cách nào <strong>không</strong> giữ được <code>this</code> khi truyền <code>so.tinh</code> cho <code>map</code>?',
+      correct: '<code>ds.map(so.tinh)</code>',
+      wrong: ['<code>ds.map(so.tinh.bind(so))</code>', '<code>ds.map((n) =&gt; so.tinh(n))</code>', 'Khai báo <code>tinh</code> là class field arrow rồi <code>ds.map(so.tinh)</code>'],
+      explain: 'Truyền <code>so.tinh</code> chỉ truyền hàm, <code>map</code> gọi nó trơn. <code>bind</code>, bọc arrow, hoặc class field arrow đều cố định được <code>this</code>.',
+    },
+    {
+      q: '<code>call</code> và <code>bind</code> khác nhau thế nào?',
+      correct: '<code>call</code> gọi hàm ngay; <code>bind</code> trả hàm mới để gọi sau',
+      wrong: ['<code>call</code> nhận mảng tham số; <code>bind</code> nhận tham số rời', '<code>bind</code> chỉ dùng được với arrow function', '<code>call</code> đổi <code>this</code> vĩnh viễn cho mọi lần gọi sau'],
+      explain: 'Cả hai đặt <code>this</code>. <code>call</code> chạy ngay với tham số rời (<code>apply</code> mới nhận mảng). <code>bind</code> không chạy, trả về hàm có <code>this</code> cố định. Với arrow thì cả hai không đổi được <code>this</code>.',
+    },
+  ],
+  'array-object': [
+    {
+      q: '<code>[10, 9, 1].sort()</code> ra gì?',
+      correct: '<code>[1, 10, 9]</code>',
+      wrong: ['<code>[1, 9, 10]</code>', '<code>[10, 9, 1]</code>', '<code>[9, 10, 1]</code>'],
+      explain: 'Không có hàm so sánh, <code>sort</code> đổi phần tử sang chuỗi và so theo thứ tự ký tự, nên "10" đứng trước "9". Sắp xếp số: <code>(a, b) =&gt; a - b</code>.',
+    },
+    {
+      q: '<code>[].reduce((s, x) =&gt; s + x)</code> ra gì?',
+      correct: 'Ném <code>TypeError</code>',
+      wrong: ['<code>0</code>, vì cộng không phần tử nào thì ra 0', '<code>undefined</code>, vì không có phần tử nào để trả', '<code>NaN</code>, vì cộng với một giá trị chưa có'],
+      explain: 'Không có giá trị khởi đầu thì reduce lấy phần tử đầu, và mảng rỗng thì không có. Luôn truyền khởi đầu: <code>reduce((s, x) =&gt; s + x, 0)</code>.',
+    },
+    {
+      q: '<code>const soBuoi = 0;</code> <code>soBuoi || 8</code> và <code>soBuoi ?? 8</code> ra gì?',
+      correct: '<code>8</code> và <code>0</code>',
+      wrong: ['<code>0</code> và <code>0</code>', '<code>8</code> và <code>8</code>', '<code>0</code> và <code>8</code>'],
+      explain: '<code>||</code> thay mọi giá trị falsy, kể cả 0. <code>??</code> chỉ thay null và undefined, nên giữ được 0.',
+    },
+    {
+      q: '<code>hoaDon.forEach((h) =&gt; h.soTien)</code> trả về gì?',
+      correct: '<code>undefined</code>',
+      wrong: ['Mảng các số tiền', 'Tổng các số tiền', 'Mảng hoá đơn ban đầu'],
+      explain: '<code>forEach</code> luôn trả undefined. Muốn mảng mới từ giá trị callback trả về thì dùng <code>map</code>.',
+    },
+    {
+      q: 'Đánh dấu hoá đơn <code>id 7</code> là đã đóng mà không sửa mảng gốc. Cách nào đúng?',
+      correct: '<code>ds.map((h) =&gt; (h.id === 7 ? { ...h, daDong: true } : h))</code>',
+      wrong: [
+        '<code>ds.find((h) =&gt; h.id === 7).daDong = true</code>',
+        '<code>ds.forEach((h) =&gt; { if (h.id === 7) h.daDong = true; })</code>',
+        '<code>const moi = ds; moi[ds.findIndex((h) =&gt; h.id === 7)].daDong = true</code>',
+      ],
+      explain: 'Ba cách sai đều sửa object hoá đơn mà mảng gốc đang giữ. Cách đúng tạo mảng mới và một object mới cho riêng hoá đơn 7.',
+    },
+    {
+      q: '<code>const { lop: tenLop, giamGia = 0 } = { ten: "An", lop: "9A" }</code>. <code>tenLop</code> và <code>giamGia</code> là gì?',
+      correct: '<code>"9A"</code> và <code>0</code>',
+      wrong: ['<code>undefined</code> và <code>0</code>', '<code>"9A"</code> và <code>undefined</code>', 'Ném lỗi vì object không có <code>giamGia</code>'],
+      explain: '<code>lop: tenLop</code> lấy thuộc tính <code>lop</code> và đặt tên biến là <code>tenLop</code>. <code>giamGia = 0</code> dùng 0 khi thuộc tính không có.',
+    },
+  ],
+  'so-chuoi-ngay': [
+    {
+      q: '<code>0.1 + 0.2 === 0.3</code> ra gì, và vì sao?',
+      correct: '<code>false</code>: 0.1 và 0.2 chỉ lưu gần đúng trong nhị phân',
+      wrong: [
+        '<code>true</code>: JavaScript tự làm tròn khi so sánh',
+        '<code>false</code>: đây là lỗi riêng của JavaScript, ngôn ngữ khác không có',
+        '<code>true</code> trên Node, <code>false</code> trên trình duyệt',
+      ],
+      explain: 'Number là số dấu phẩy động IEEE 754. 0.1 trong nhị phân là chuỗi lặp vô hạn bị cắt bớt. Mọi ngôn ngữ dùng double đều ra 0.30000000000000004.',
+    },
+    {
+      q: 'Cách nào an toàn để lưu học phí 850.000 đồng?',
+      correct: 'Số nguyên <code>850000</code>, đơn vị đồng',
+      wrong: ['Số thực <code>0.85</code>, đơn vị triệu đồng', 'Chuỗi đã định dạng <code>"850.000 ₫"</code>', 'Số thực <code>850.000</code> cho dễ đọc'],
+      explain: 'Tính bằng số nguyên của đơn vị nhỏ nhất thì cộng trừ luôn chính xác. Chỉ định dạng khi hiển thị. <code>850.000</code> trong JavaScript là số 850.',
+    },
+    {
+      q: 'Chia 1.000.000 đồng thành 3 kỳ thế nào để tổng các kỳ vẫn đúng 1.000.000?',
+      correct: '333.333 mỗi kỳ, dồn 1 đồng dư vào một kỳ',
+      wrong: ['Mỗi kỳ <code>1000000 / 3</code>, lưu nguyên số lẻ', 'Mỗi kỳ <code>Math.round(1000000 / 3)</code>', 'Mỗi kỳ <code>(1000000 / 3).toFixed(0)</code>'],
+      explain: 'Ba kỳ 333.333 cộng lại là 999.999. Làm tròn từng kỳ không đảm bảo tổng. Chia lấy phần nguyên, rồi dồn phần dư vào một kỳ.',
+    },
+    {
+      q: 'Tên "Việt" trong danh sách và "Việt" gõ ở ô tìm kiếm trông giống hệt nhau mà <code>===</code> là false. Nguyên nhân hay gặp nhất?',
+      correct: 'Hai chuỗi ở hai dạng Unicode khác nhau (NFC và NFD)',
+      wrong: ['JavaScript so sánh chuỗi tiếng Việt theo tham chiếu', 'Chuỗi có dấu phải so bằng <code>==</code>', 'Bộ gõ tiếng Việt thêm khoảng trắng ẩn vào cuối chuỗi'],
+      explain: 'Chữ có dấu có thể là một ký tự (NFC) hoặc chữ gốc cộng dấu (NFD). Chuẩn hoá cả hai bên bằng <code>normalize("NFC")</code> trước khi so.',
+    },
+    {
+      q: '<code>new Date("2026-12-01")</code> chạy trên máy đặt múi giờ New York. <code>getDate()</code> ra gì?',
+      correct: '<code>30</code>',
+      wrong: ['<code>1</code>', '<code>0</code>', '<code>NaN</code>'],
+      explain: 'Chuỗi chỉ có ngày được hiểu là 00:00 UTC. Ở New York (UTC−5) thời điểm đó là 19:00 ngày 30/11, nên <code>getDate()</code> ra 30.',
+    },
+    {
+      q: 'Nên lưu "học phí tháng 12/2026" thế nào?',
+      correct: 'Chuỗi <code>"2026-12"</code>',
+      wrong: ['<code>new Date(2026, 12, 1)</code>', '<code>new Date("2026-12-01")</code> rồi lấy tháng khi cần', 'Số mili-giây của 00:00 ngày 1/12/2026 giờ máy chủ'],
+      explain: 'Tháng học phí là khái niệm lịch, không phải thời điểm. Ép thành Date là gắn nó với một múi giờ. <code>new Date(2026, 12, 1)</code> còn sai thêm: tháng tính từ 0, nên 12 là tháng 1 năm 2027.',
+    },
+  ],
+};

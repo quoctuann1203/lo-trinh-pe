@@ -7,7 +7,8 @@ import { Quiz, type QuizItem } from '@/components/Quiz';
 import { useProgress } from '@/lib/progress';
 
 export type ReviewTopic = { key: string; label: string; href: string; questions: QuizItem[] };
-export type ReviewWeek = { number: number; title: string; topics: ReviewTopic[] };
+/** Một đơn vị để chọn ôn: `id` là "2" cho tuần 2, "k1" cho khởi động K1, cũng là giá trị của ?tuan= trên URL. */
+export type ReviewWeek = { id: string; label: string; title: string; topics: ReviewTopic[] };
 
 const SIZES = [10, 20, 30];
 
@@ -28,19 +29,20 @@ function sample<T>(items: T[], n: number): T[] {
 export function QuizReview({ weeks }: { weeks: ReviewWeek[] }) {
   const params = useSearchParams();
   const { progress } = useProgress();
-  const [selected, setSelected] = useState<number[]>(() => {
-    const want = Number(params.get('tuan'));
-    return weeks.some((w) => w.number === want) ? [want] : weeks.map((w) => w.number);
+  const [selected, setSelected] = useState<string[]>(() => {
+    const want = params.get('tuan');
+    return weeks.some((w) => w.id === want) ? [want!] : weeks.map((w) => w.id);
   });
   const [size, setSize] = useState(10);
   const [weakFirst, setWeakFirst] = useState(false);
   const [round, setRound] = useState<{ id: number; questions: QuizItem[] } | null>(null);
 
-  const pool = weeks.filter((w) => selected.includes(w.number)).flatMap((w) => w.topics);
+  const pool = weeks.filter((w) => selected.includes(w.id)).flatMap((w) => w.topics);
   const available = pool.reduce((n, t) => n + t.questions.length, 0);
 
-  function toggle(n: number) {
-    setSelected((s) => (s.includes(n) ? s.filter((x) => x !== n) : [...s, n].sort((a, b) => a - b)));
+  function toggle(id: string) {
+    // Giữ thứ tự học: khởi động trước, rồi các tuần.
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : weeks.map((w) => w.id).filter((x) => x === id || s.includes(x))));
   }
 
   /** Tỉ lệ đúng cao nhất của chủ đề; chưa làm thì coi như 0. */
@@ -82,10 +84,10 @@ export function QuizReview({ weeks }: { weeks: ReviewWeek[] }) {
         <legend>Ôn những tuần nào</legend>
         <div className="review-weeks">
           {weeks.map((w) => (
-            <label key={w.number} className="review-chip">
-              <input type="checkbox" checked={selected.includes(w.number)} onChange={() => toggle(w.number)} />
+            <label key={w.id} className="review-chip">
+              <input type="checkbox" checked={selected.includes(w.id)} onChange={() => toggle(w.id)} />
               <span>
-                Tuần {w.number}
+                {w.label}
                 <small>{w.title}</small>
               </span>
             </label>

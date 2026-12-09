@@ -23,6 +23,22 @@ export type Phase = {
 
 export const ROADMAP_URL = 'https://roadmap.sh/full-stack';
 
+/**
+ * Giai đoạn 0, ngoài 52 tuần: lấy lại nền JavaScript, TypeScript, terminal, Git và cách web chạy
+ * trước khi vào tuần 1. Tuần K1–K3 nằm ở /khoi-dong/N. Ai đã vững thì làm trắc nghiệm rồi bỏ qua.
+ */
+export const warmupPhase: Phase = {
+  title: 'Khởi động: lấy lại nền lập trình',
+  summary:
+    'Ba tuần ôn những thứ mà tuần 1 trở đi coi như bạn đã biết: JavaScript cốt lõi, TypeScript, cấu trúc dữ liệu, terminal, Git và đường đi của một request. Mỗi bài đi vào bản chất: đoán code in ra gì trước, rồi mới chạy để kiểm.',
+  roadmapTopics: [],
+  weeks: [
+    { number: 1, title: 'JavaScript cốt lõi: giá trị, scope, closure, this' },
+    { number: 2, title: 'TypeScript, module và cấu trúc dữ liệu' },
+    { number: 3, title: 'Terminal, Git và đường đi của một request' },
+  ],
+};
+
 export const phases: Phase[] = [
   {
     title: 'Backend với Node.js và PostgreSQL',

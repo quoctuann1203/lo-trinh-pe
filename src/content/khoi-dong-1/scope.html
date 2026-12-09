@@ -1,0 +1,126 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Scope</strong> là vùng code nhìn thấy được một biến. <code>let</code> và <code>const</code> chỉ sống trong cặp ngoặc <code>{}</code> gần nhất (block scope); <code>var</code> sống trong cả hàm chứa nó (function scope). Khi tìm một biến, JavaScript đi từ scope trong cùng ra ngoài cho tới khi thấy.</p>
+<p>Hình dung toà nhà trường học: trong phòng 9A nhìn thấy bảng của phòng, của tầng và của cả trường. Đứng ngoài hành lang thì không nhìn thấy bảng trong phòng 9A. Mỗi cặp ngoặc <code>{}</code> là một phòng.</p>
+</div>
+
+<h2>Vì sao phải hiểu scope</h2>
+<p>Đọc code người khác, câu hỏi đầu tiên luôn là "biến này lấy từ đâu ra, ai sửa được nó". Hiểu sai scope sinh ra những lỗi rất khó thấy: một biến bị ghi đè bởi đoạn code ở xa, một vòng lặp in ra cùng một số ba lần, hay một biến "chưa khai báo" dù dòng khai báo nằm ngay trong file. Đây cũng là nền để hiểu closure ở bài 5.</p>
+<pre><code>for (var i = 0; i &lt; 3; i++) {
+  setTimeout(() =&gt; console.log(i), 0);
+}
+// In ra 3, 3, 3 chứ không phải 0, 1, 2</code></pre>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Scope</dt><dd>Vùng code mà một biến nhìn thấy được.</dd>
+<dt>Block scope</dt><dd>Scope của một cặp ngoặc <code>{}</code>: thân <code>if</code>, <code>for</code>, hoặc một khối đứng riêng. Áp dụng cho <code>let</code>, <code>const</code>, <code>class</code>.</dd>
+<dt>Function scope</dt><dd>Scope của cả thân hàm. <code>var</code> chỉ tôn trọng ranh giới này, bỏ qua các block bên trong.</dd>
+<dt>Module scope</dt><dd>Scope của một file ES module (<code>.mjs</code>, hoặc có <code>import</code>/<code>export</code>). Biến khai báo ở đầu file chỉ thấy trong file đó.</dd>
+<dt>Scope chain</dt><dd>Chuỗi scope lồng nhau mà JavaScript đi qua, từ trong ra ngoài, để tìm một biến.</dd>
+<dt>Hoisting</dt><dd>Trước khi chạy, JavaScript đã biết mọi khai báo trong một scope, như thể chúng được "kéo lên" đầu scope.</dd>
+<dt>TDZ (temporal dead zone)</dt><dd>Khoảng từ đầu block tới dòng khai báo <code>let</code>/<code>const</code>. Dùng biến trong khoảng này ném <code>ReferenceError</code>.</dd>
+<dt>Shadowing</dt><dd>Khai báo biến trùng tên ở scope trong, che mất biến cùng tên ở scope ngoài.</dd>
+</dl>
+
+<h2>JavaScript tìm một biến thế nào</h2>
+<ol class="steps">
+<li><strong>Trước khi chạy một scope</strong>, JavaScript quét các khai báo: hàm khai báo bằng <code>function</code> sẵn sàng dùng ngay; <code>var</code> được tạo với giá trị <code>undefined</code>; <code>let</code>/<code>const</code> được tạo nhưng chưa dùng được (TDZ).</li>
+<li><strong>Khi gặp một tên biến</strong>, nó tìm trong scope hiện tại.</li>
+<li><strong>Không thấy thì ra scope bao ngoài</strong>, rồi ra nữa, cho tới module scope và global scope.</li>
+<li><strong>Hết đường mà vẫn không thấy</strong>: đọc thì ném <code>ReferenceError: x is not defined</code>. Gán thì trong ES module cũng ném lỗi (ES module luôn chạy ở strict mode).</li>
+</ol>
+<p>Scope được quyết định bởi <strong>chỗ bạn viết code</strong>, không phải chỗ code được gọi. Người ta gọi đó là lexical scope: đọc mã nguồn là biết biến nào thấy được biến nào.</p>
+
+<h2><code>var</code>, <code>let</code>, <code>const</code></h2>
+<div class="tbl"><table>
+<thead><tr><th></th><th><code>var</code></th><th><code>let</code></th><th><code>const</code></th></tr></thead>
+<tbody>
+<tr><td>Scope</td><td>Hàm</td><td>Block</td><td>Block</td></tr>
+<tr><td>Dùng trước dòng khai báo</td><td>Được, giá trị <code>undefined</code></td><td><code>ReferenceError</code> (TDZ)</td><td><code>ReferenceError</code> (TDZ)</td></tr>
+<tr><td>Gán lại</td><td>Được</td><td>Được</td><td>Không</td></tr>
+<tr><td>Khai báo lại cùng tên trong một scope</td><td>Được, lặng lẽ</td><td>Lỗi</td><td>Lỗi</td></tr>
+<tr><td>Vòng <code>for</code> tạo biến mới mỗi lần lặp</td><td>Không, dùng chung một biến</td><td>Có</td><td>Có với <code>for...of</code>; không dùng được cho <code>i++</code></td></tr>
+</tbody>
+</table></div>
+<p>Quy tắc dùng: mặc định <code>const</code>, cần gán lại thì <code>let</code>, không viết <code>var</code> trong code mới. <code>const</code> chỉ cấm <strong>gán lại biến</strong>, không cấm sửa object bên trong: <code>const ds = []; ds.push(1);</code> vẫn chạy. Bài 3 nói kỹ vì sao.</p>
+
+<h2>Vì sao vòng lặp ở trên in 3, 3, 3</h2>
+<p>Với <code>var</code>, cả vòng lặp chỉ có <strong>một</strong> biến <code>i</code>. Ba callback của <code>setTimeout</code> đều trỏ vào biến đó. Chúng chỉ chạy sau khi vòng lặp xong (nhớ bài event loop ở tuần 1), lúc ấy <code>i</code> đã là 3. Với <code>let</code>, mỗi lần lặp có một biến <code>i</code> riêng, nên mỗi callback nhớ đúng số của lần lặp đó.</p>
+<pre><code>for (let i = 0; i &lt; 3; i++) {
+  setTimeout(() =&gt; console.log(i), 0);
+}
+// 0, 1, 2</code></pre>
+
+<h2>Làm thử: đoán trước rồi chạy</h2>
+<p>Tạo <code>scope.mjs</code>, ghi dự đoán từng đoạn vào <code>notes/k1.md</code>, rồi chạy <code>node scope.mjs</code>.</p>
+<pre><code>// Đoạn 1: var bỏ qua block
+function a() {
+  if (true) { var x = 1; let y = 2; }
+  console.log(typeof x, typeof y);
+}
+a();
+
+// Đoạn 2: hoisting
+console.log(chao());
+function chao() { return 'xin chào'; }
+console.log(typeof hocPhi);
+var hocPhi = 800000;
+
+// Đoạn 3: shadowing
+const lop = '9A';
+function inLop() {
+  const lop = '9B';
+  return lop;
+}
+console.log(inLop(), lop);
+
+// Đoạn 4: TDZ, bỏ comment dòng dưới để thấy lỗi
+// console.log(siSo); const siSo = 30;</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>number undefined
+xin chào
+undefined
+9B 9A</code></pre>
+<p>Bỏ comment đoạn 4: <code>ReferenceError: Cannot access 'siSo' before initialization</code>. Lỗi này nói rõ biến <strong>có tồn tại</strong> nhưng chưa tới dòng khởi tạo, khác với lỗi <code>is not defined</code>.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Từ tuần 1, mỗi file của server là một ES module. Biến khai báo ở đầu file, như một <code>Map</code> lưu sách trong bộ nhớ, sống suốt đời process và <strong>dùng chung cho mọi request</strong>. Biến khai báo trong handler thì mỗi request có một bản riêng.</p>
+<pre><code>const sach = new Map();            // module scope: chung cho mọi request
+
+app.get('/books', (c) =&gt; {
+  const ketQua = [...sach.values()]; // trong handler: mỗi request một bản
+  return c.json(ketQua);
+});</code></pre>
+<p>Để dữ liệu của một người dùng vào biến module scope là lỗi bảo mật kinh điển: request của người sau đọc được dữ liệu của người trước.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"<code>let</code> và <code>const</code> không được hoisting."</span><span class="fix">Có, nhưng nằm trong TDZ tới dòng khai báo. Vì thế lỗi là "before initialization", không phải "not defined".</span></p>
+<p><span class="wrong">"<code>const</code> nghĩa là giá trị không đổi được."</span><span class="fix">Chỉ là không gán lại được biến. Object hay mảng mà nó trỏ tới vẫn sửa được.</span></p>
+<p><span class="wrong">"Scope là do nơi hàm được gọi."</span><span class="fix">Do nơi hàm được viết. Gọi ở đâu cũng vậy.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Trong một hàm, <code>if (ok) { var t = 1 }</code>. Sau khối <code>if</code>, đọc <code>t</code> được không?</summary><div><p>Được, vì <code>var</code> có scope là cả hàm. Nếu <code>ok</code> là false thì <code>t</code> là <code>undefined</code> chứ không lỗi. Với <code>let</code> thì đọc ngoài khối sẽ ném <code>ReferenceError</code>.</p></div></details>
+<details><summary><code>ReferenceError: x is not defined</code> và <code>Cannot access 'x' before initialization</code> khác gì?</summary><div><p>Cái đầu: không scope nào có <code>x</code>. Cái sau: có <code>let</code>/<code>const x</code> trong scope, nhưng code đọc nó trước dòng khai báo (TDZ).</p></div></details>
+<details><summary>Sửa vòng <code>for (var i...)</code> với <code>setTimeout</code> để in 0, 1, 2 mà chỉ đổi một từ.</summary><div><p>Đổi <code>var</code> thành <code>let</code>. Mỗi lần lặp có biến <code>i</code> riêng.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>So sánh <code>var</code>, <code>let</code>, <code>const</code>.</summary><div><p><code>var</code> có function scope, dùng trước khai báo ra <code>undefined</code>, khai báo lại được. <code>let</code> và <code>const</code> có block scope, nằm trong TDZ tới dòng khai báo, không khai báo lại được. <code>const</code> cấm gán lại nhưng không làm object bất biến. Tôi mặc định dùng <code>const</code>, cần gán lại thì <code>let</code>.</p></div></details>
+<details><summary>Hoisting là gì?</summary><div><p>Trước khi chạy một scope, JavaScript đăng ký mọi khai báo trong đó. Hàm khai báo bằng <code>function</code> gọi được trước dòng khai báo. <code>var</code> có giá trị <code>undefined</code> tới khi được gán. <code>let</code>/<code>const</code> tồn tại nhưng ở trong TDZ, đọc là lỗi.</p></div></details>
+<details><summary>Lexical scope nghĩa là gì?</summary><div><p>Scope được xác định bởi vị trí code trong mã nguồn. Một hàm thấy biến của các scope bao quanh nơi nó được viết, bất kể nó được gọi từ đâu. Đây là nền của closure.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li><code>let</code>/<code>const</code> sống trong block <code>{}</code>; <code>var</code> sống trong cả hàm. Mặc định dùng <code>const</code>.</li>
+<li>Tìm biến đi từ scope trong ra ngoài, theo chỗ code được viết, không theo chỗ được gọi.</li>
+<li>Khai báo được đăng ký trước khi chạy; <code>let</code>/<code>const</code> dùng trước dòng khai báo thì lỗi TDZ.</li>
+</ol>
+</div>
