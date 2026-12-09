@@ -112,7 +112,7 @@ src/
 4. Thêm `week8` vào mảng `weeks` và `quiz8` vào `quizzes` trong `src/lib/content.ts`.
 5. Chạy `npm run test:run`. Test sẽ báo nếu thiếu file nội dung, mã video sai định dạng, video giải thích dài quá 10 phút, buổi học trỏ tới chủ đề không tồn tại, hay trắc nghiệm thiếu câu hoặc sai quy tắc.
 
-Tuần khởi động K2, K3 làm y hệt, với tên `khoi-dong-N.ts`, thư mục `khoi-dong-N/`, rồi thêm vào `warmups` và `warmupQuizzes`. Tiến độ của tuần khởi động lưu với khoá `kN/<slug>`, của tuần chính là `N/<slug>`.
+Tuần khởi động mới (K3) làm y hệt, với tên `khoi-dong-N.ts`, thư mục `khoi-dong-N/`, rồi thêm vào `warmups` và `warmupQuizzes`. Tiến độ của tuần khởi động lưu với khoá `kN/<slug>`, của tuần chính là `N/<slug>`.
 
 ### Khung một chủ đề
 

@@ -1,0 +1,112 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>TypeScript</strong> là JavaScript cộng thêm chú thích kiểu. Trình biên dịch <code>tsc</code> đọc các chú thích đó để bắt lỗi <strong>lúc bạn viết code</strong>; khi chạy, mọi kiểu bị xoá và chỉ còn JavaScript thuần. Kiểu là lời mô tả cho người và công cụ đọc, không phải hàng rào lúc chạy.</p>
+<p>Hình dung bản vẽ thiết kế một ngôi nhà. Kỹ sư soát bản vẽ phát hiện cửa rộng hơn tường trước khi xây. Nhưng nhà xây xong thì bản vẽ cất đi, và nếu nhà cung cấp chở tới gạch sai kích thước, bản vẽ không chặn được xe gạch đó.</p>
+</div>
+
+<h2>Vì sao cần TypeScript</h2>
+<p>Ở K1 bạn đã thấy JavaScript không báo lỗi khi kiểu sai, nó tự đổi kiểu rồi chạy tiếp. Trong một file nhỏ, bạn nhớ được hàm nào nhận gì. Trong hocphi với vài chục file và vài tháng sau, bạn không nhớ nổi: <code>tinhHocPhi</code> nhận số buổi trước hay giá trước? <code>hoaDon.trangThai</code> có những giá trị nào? Đổi tên một trường thì sót chỗ nào?</p>
+<pre><code>// JavaScript: chạy, và sai lặng lẽ
+function tinhHocPhi(soBuoi, gia) { return soBuoi * gia; }
+tinhHocPhi(150000);            // NaN: quên tham số thứ hai
+hoaDon.trangthai === 'da-dong' // luôn false: gõ sai chữ hoa</code></pre>
+<p>TypeScript bắt cả hai lỗi này ngay trong editor, trước khi bạn chạy dòng nào. Nhưng nó có một giới hạn quan trọng, và bài này xoay quanh giới hạn đó.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Chú thích kiểu (type annotation)</dt><dd>Phần <code>: number</code> trong <code>soBuoi: number</code>. Nói cho TypeScript biết giá trị phải có dạng gì.</dd>
+<dt><code>tsc</code></dt><dd>Trình biên dịch TypeScript. Với <code>--noEmit</code> nó chỉ kiểm kiểu, không sinh file.</dd>
+<dt>Kiểm lúc biên dịch (compile time)</dt><dd>Kiểm khi đọc mã nguồn, trước khi chạy. Đối lập với lúc chạy (runtime).</dd>
+<dt>Xoá kiểu (type erasure)</dt><dd>Khi chạy, mọi chú thích kiểu bị bỏ đi, code còn lại là JavaScript bình thường.</dd>
+<dt>Type stripping</dt><dd>Cách Node từ bản 22.18 chạy thẳng file <code>.ts</code>: thay chú thích kiểu bằng khoảng trắng rồi chạy, không kiểm gì cả.</dd>
+<dt>Ép kiểu (<code>as</code>)</dt><dd><code>x as HocSinh</code>: bạn hứa với TypeScript rằng x là HocSinh. Nó tin bạn, không kiểm.</dd>
+<dt><code>strict</code></dt><dd>Cờ trong <code>tsconfig.json</code> bật các kiểm tra chặt, trong đó có cấm dùng <code>null</code> và <code>undefined</code> khi kiểu không cho phép.</dd>
+</dl>
+
+<h2>TypeScript chạy thế nào</h2>
+<ol class="steps">
+<li><strong>Bạn viết</strong> file <code>.ts</code>: JavaScript cộng chú thích kiểu.</li>
+<li><strong>Editor và <code>tsc</code> đọc</strong> toàn bộ project, suy ra kiểu của mọi biểu thức, và báo chỗ nào không khớp. Đây là bước duy nhất kiểu có tác dụng.</li>
+<li><strong>Khi chạy</strong>, Node (hoặc một công cụ build) xoá phần chú thích kiểu. Không có bước kiểm nào ở đây: file có lỗi kiểu vẫn chạy.</li>
+<li><strong>Code chạy là JavaScript</strong>, với mọi quy tắc đổi kiểu của K1. Dữ liệu từ form, file, API ngoài đi vào như nó vốn có, bất kể bạn khai báo kiểu gì.</li>
+</ol>
+<p>Hệ quả: <code>tsc</code> và việc chạy code là hai việc tách rời. Chạy được không có nghĩa là đúng kiểu; đúng kiểu cũng không có nghĩa dữ liệu thật đúng như khai báo.</p>
+
+<h2>Dựng thư mục làm bài tuần này</h2>
+<pre><code>mkdir k2 &amp;&amp; cd k2
+npm init -y
+npm pkg set type=module
+npm i -D typescript @types/node</code></pre>
+<p>Tạo <code>tsconfig.json</code>:</p>
+<pre><code>{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "types": ["node"]
+  }
+}</code></pre>
+<p><code>noEmit</code>: tsc chỉ kiểm, không sinh file, vì Node tự chạy <code>.ts</code>. <code>erasableSyntaxOnly</code>: cấm cú pháp mà Node không xoá được, như <code>enum</code>. <code>allowImportingTsExtensions</code>: cho phép viết <code>import ... from './tinh.ts'</code>, đúng cách Node cần. Chạy code bằng <code>node file.ts</code>, kiểm kiểu bằng <code>npx tsc</code>. Bản Node từ 22.18 tới trước 23.6 có thể in thêm một dòng <code>ExperimentalWarning</code>; bỏ qua nó.</p>
+
+<h2>Làm thử: chạy được, mà vẫn sai</h2>
+<p>Tạo <code>xoa-kieu.ts</code>. Đoán xem <code>node xoa-kieu.ts</code> in gì, và <code>npx tsc</code> có báo lỗi không.</p>
+<pre><code>type HocSinh = { ten: string; soBuoi: number };
+
+function tongBuoi(ds: HocSinh[]): number {
+  return ds.reduce((s, h) =&gt; s + h.soBuoi, 0);
+}
+
+// Giả sử chuỗi này đến từ một form hay một API khác
+const tuForm = JSON.parse('[{"ten":"An","soBuoi":"8"},{"ten":"Bình","soBuoi":4}]') as HocSinh[];
+console.log(tongBuoi(tuForm));
+console.log(typeof tuForm[0].soBuoi);</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>084
+string</code></pre>
+<p>Và <code>npx tsc</code> không báo lỗi nào. <code>JSON.parse</code> trả về <code>any</code>, chữ <code>as HocSinh[]</code> là lời hứa của bạn, TypeScript tin lời hứa đó. Lúc chạy, <code>soBuoi</code> của An là chuỗi <code>"8"</code>, và phép cộng nối chuỗi như ở K1.</p>
+<p>Giờ thêm dòng này vào cuối file rồi chạy lại <code>npx tsc</code>:</p>
+<pre><code>tongBuoi([{ ten: 'Chi', soBuoi: '8' }]);</code></pre>
+<p>tsc báo <code>error TS2322: Type 'string' is not assignable to type 'number'.</code> Với dữ liệu bạn tự viết trong code, TypeScript thấy và chặn được. Với dữ liệu đi vào lúc chạy, nó không thấy gì.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Quy tắc chia việc trong hocphi từ tuần 1:</p>
+<ul>
+<li><strong>Bên trong code</strong>: tin kiểu. Hàm nhận <code>HoaDon</code> không cần tự kiểm lại từng trường.</li>
+<li><strong>Ở cửa vào</strong> (body của request, query, file CSV, phản hồi của API khác): không tin gì, kiểm thật lúc chạy. Đó là việc của zod ở tuần 1: nó kiểm dữ liệu lúc chạy <em>và</em> sinh ra kiểu TypeScript từ cùng một khai báo.</li>
+<li><strong>Tránh <code>as</code> và <code>any</code></strong> với dữ liệu ngoài. Mỗi chữ <code>as</code> là một chỗ TypeScript ngừng giúp bạn.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Đã khai báo kiểu thì lúc chạy dữ liệu chắc chắn đúng kiểu."</span><span class="fix">Kiểu bị xoá khi chạy. Dữ liệu từ ngoài phải kiểm thật, như bằng zod.</span></p>
+<p><span class="wrong">"Code có lỗi TypeScript thì không chạy được."</span><span class="fix">node file.ts chỉ xoá kiểu rồi chạy. Lỗi kiểu chỉ hiện khi chạy tsc hoặc trong editor.</span></p>
+<p><span class="wrong">"<code>as</code> là cách đổi kiểu của một giá trị."</span><span class="fix">as không đổi gì lúc chạy. Nó chỉ bảo TypeScript tin bạn. Đổi kiểu thật thì dùng Number(), String().</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>File <code>a.ts</code> có lỗi kiểu. <code>node a.ts</code> có chạy không?</summary><div><p>Có. Node chỉ xoá chú thích kiểu rồi chạy JavaScript còn lại, không kiểm kiểu. Muốn chặn code có lỗi kiểu thì chạy <code>tsc --noEmit</code> trong CI hoặc trước khi commit.</p></div></details>
+<details><summary>Vì sao <code>enum</code> không chạy được bằng <code>node file.ts</code>?</summary><div><p><code>enum</code> không chỉ là chú thích kiểu: nó sinh ra một object lúc chạy. Node chỉ xoá được cú pháp thuần kiểu, nên báo <code>ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX</code>. Dùng union chuỗi như <code>'chua-dong' | 'da-dong'</code> thay cho enum.</p></div></details>
+<details><summary><code>const x = JSON.parse(s) as HoaDon</code>. TypeScript đã kiểm gì?</summary><div><p>Không kiểm gì. <code>JSON.parse</code> trả <code>any</code>, và <code>as</code> bảo TypeScript coi nó là <code>HoaDon</code>. Nếu chuỗi thiếu trường hay sai kiểu, lỗi chỉ hiện ra ở chỗ dùng, lúc chạy.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>TypeScript có kiểm kiểu lúc chạy không?</summary><div><p>Không. Kiểu chỉ tồn tại lúc biên dịch và bị xoá khi chạy. Dữ liệu từ bên ngoài phải được kiểm lúc chạy bằng code, thường là một thư viện schema như zod, và kiểu TypeScript được suy ra từ schema đó để hai thứ không lệch nhau.</p></div></details>
+<details><summary>Vì sao bạn dùng TypeScript?</summary><div><p>Bắt lỗi sai kiểu, sai tên trường, thiếu tham số ngay trong editor; đổi tên hay đổi cấu trúc dữ liệu thì trình biên dịch chỉ ra mọi chỗ phải sửa; và kiểu là tài liệu luôn đúng về việc hàm nhận gì, trả gì.</p></div></details>
+<details><summary><code>any</code> và <code>as</code> nguy hiểm thế nào?</summary><div><p><code>any</code> tắt kiểm tra cho giá trị đó và lây sang mọi thứ dùng nó. <code>as</code> ép TypeScript tin một kiểu mà không kiểm. Cả hai làm mất đúng thứ TypeScript mang lại; nên dùng <code>unknown</code> rồi kiểm, hoặc kiểm bằng schema.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>TypeScript kiểm lúc viết code; khi chạy, kiểu bị xoá và chỉ còn JavaScript.</li>
+<li><code>node file.ts</code> không kiểm kiểu. Kiểm bằng <code>npx tsc</code>.</li>
+<li>Dữ liệu từ ngoài phải kiểm thật lúc chạy; <code>as</code> chỉ là lời hứa, không phải phép kiểm.</li>
+</ol>
+</div>

@@ -1,0 +1,122 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Mỗi cấu trúc dữ liệu trả lời nhanh một loại câu hỏi. <strong>Mảng</strong>: "phần tử thứ i là gì", theo thứ tự. <strong>Map</strong> và object: "khoá này ứng với gì". <strong>Set</strong>: "giá trị này có trong tập không". Hỏi sai chỗ, như tìm theo id trong mảng, thì phải lục từng phần tử.</p>
+<p>Hình dung văn phòng trường. Sổ điểm danh là mảng: đọc theo thứ tự, muốn tìm em An phải dò từ đầu. Tủ hồ sơ có nhãn theo mã học sinh là Map: rút thẳng đúng ngăn. Danh sách em đã đóng tiền là Set: chỉ cần biết có tên hay không, mỗi tên ghi một lần.</p>
+</div>
+
+<h2>Vì sao phải chọn cấu trúc dữ liệu</h2>
+<p>Code dưới đây đúng, và với 30 học sinh thì nhanh. Nhưng mỗi lần hỏi "em này đã đóng chưa", <code>includes</code> dò từ đầu mảng:</p>
+<pre><code>const daDong: number[] = [/* id các em đã đóng */];
+const chuaDong = hocSinh.filter((hs) =&gt; !daDong.includes(hs.id));</code></pre>
+<p>Đổi <code>daDong</code> thành <code>Set</code> thì mỗi câu hỏi trả lời ngay, không dò. Bài sau đo con số chênh lệch; bài này là về việc biết mỗi cấu trúc hợp với câu hỏi nào, và những cái bẫy của object khi dùng làm từ điển.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Mảng (Array)</dt><dd>Danh sách có thứ tự, truy cập theo vị trí <code>ds[i]</code>. Cho phép trùng.</dd>
+<dt>Object làm từ điển</dt><dd>Dùng <code>{}</code> để tra khoá ra giá trị. Khoá luôn bị đổi thành chuỗi.</dd>
+<dt><code>Map</code></dt><dd>Từ điển thật: khoá kiểu gì cũng được (số, object), nhớ thứ tự thêm vào, có <code>size</code>, <code>get</code>, <code>set</code>, <code>has</code>, <code>delete</code>.</dd>
+<dt><code>Set</code></dt><dd>Tập giá trị không trùng, có <code>add</code>, <code>has</code>, <code>delete</code>, <code>size</code>.</dd>
+<dt>Bảng băm (hash table)</dt><dd>Cách Map, Set và object lưu dữ liệu bên trong: tính từ khoá ra vị trí, nên tra cứu không phải dò từng phần tử.</dd>
+<dt>Prototype của object</dt><dd>Object thường kế thừa các thuộc tính như <code>constructor</code>, <code>toString</code> từ <code>Object.prototype</code>, nên chúng "có sẵn" trong mọi object.</dd>
+</dl>
+
+<h2>Chọn cấu trúc thế nào</h2>
+<ol class="steps">
+<li><strong>Câu hỏi chính là "theo thứ tự" hay "phần tử thứ i"?</strong> Dùng mảng: danh sách hiển thị, kết quả đã sắp xếp.</li>
+<li><strong>Câu hỏi chính là "tìm theo khoá"?</strong> Dùng <code>Map</code>: học sinh theo id, hoá đơn theo mã. Khoá là số hay object thì càng phải là Map.</li>
+<li><strong>Chỉ cần biết "có hay không", hoặc cần bỏ trùng?</strong> Dùng <code>Set</code>: id đã đóng tiền, danh sách lớp không trùng.</li>
+<li><strong>Dữ liệu có hình dạng cố định</strong>, các trường biết trước tên (<code>{ ten, lop, soTien }</code>)? Dùng object thường. Đó là "bản ghi", không phải từ điển.</li>
+<li><strong>Cần gửi qua JSON?</strong> Map và Set không tự thành JSON; đổi sang object hay mảng trước khi gửi.</li>
+</ol>
+
+<h2>So sánh nhanh</h2>
+<div class="tbl"><table>
+<thead><tr><th></th><th>Mảng</th><th>Object làm từ điển</th><th><code>Map</code></th><th><code>Set</code></th></tr></thead>
+<tbody>
+<tr><td>Tìm theo khoá / giá trị</td><td>Dò từng phần tử</td><td>Tra ngay</td><td>Tra ngay</td><td>Tra ngay</td></tr>
+<tr><td>Kiểu khoá</td><td>Vị trí số</td><td>Chỉ chuỗi (và symbol)</td><td>Bất kỳ</td><td>Giá trị bất kỳ</td></tr>
+<tr><td>Thứ tự</td><td>Theo vị trí</td><td>Khoá dạng số nguyên lên trước, rồi theo thứ tự thêm</td><td>Theo thứ tự thêm</td><td>Theo thứ tự thêm</td></tr>
+<tr><td>Đếm số phần tử</td><td><code>length</code></td><td><code>Object.keys(o).length</code></td><td><code>size</code></td><td><code>size</code></td></tr>
+<tr><td>JSON</td><td>Được</td><td>Được</td><td>Thành <code>{}</code></td><td>Thành <code>{}</code></td></tr>
+</tbody>
+</table></div>
+
+<h2>Làm thử: những chỗ object làm bạn ngạc nhiên</h2>
+<p>Tạo <code>ctdl.ts</code>, ghi dự đoán từng dòng, rồi chạy <code>node ctdl.ts</code>.</p>
+<pre><code>const tuDien: Record&lt;string, number&gt; = {};
+console.log('constructor' in tuDien, typeof tuDien['constructor']);
+
+const lop = { '10': 'Mười', '9': 'Chín', b: 'B', a: 'A' };
+console.log(Object.keys(lop));
+
+const theoId = new Map&lt;number, string&gt;([[1, 'An'], [2, 'Bình']]);
+theoId.set(3, 'Chi');
+console.log(theoId.get(2), theoId.has(4), theoId.size);
+console.log(JSON.stringify(theoId), JSON.stringify(Object.fromEntries(theoId)));
+
+const daDong = new Set&lt;number&gt;([1, 3, 3, 1]);
+console.log(daDong.size, daDong.has(3), [...daDong]);
+
+const lopA = new Set(['An', 'Bình', 'Chi']);
+const coMat = new Set(['An', 'Chi']);
+console.log([...lopA].filter((ten) =&gt; !coMat.has(ten)));
+
+const khoaObj = new Map&lt;object, string&gt;();
+const k = { id: 1 };
+khoaObj.set(k, 'theo object');
+console.log(khoaObj.get(k), khoaObj.get({ id: 1 }));</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>true function
+[ '9', '10', 'b', 'a' ]
+Bình false 3
+{} {"1":"An","2":"Bình","3":"Chi"}
+2 true [ 1, 3 ]
+[ 'Bình' ]
+theo object undefined</code></pre>
+<p>Dòng 1: object rỗng vẫn "có" khoá <code>constructor</code>, kế thừa từ prototype. Một học sinh tên đăng nhập là "constructor" sẽ làm hỏng code kiểm <code>if (tuDien[ten])</code>. Dòng 2: khoá dạng số nguyên luôn bị xếp lên đầu theo thứ tự tăng, bất kể thứ tự bạn viết. Dòng cuối: Map so khoá object theo tham chiếu (bài 3 của K1), nên một object khác dù cùng nội dung không tìm thấy.</p>
+<p>Từ Node 22, Set có sẵn các phép tập hợp: <code>lopA.difference(coMat)</code> cho cùng kết quả với dòng <code>filter</code> ở trên, cùng với <code>union</code>, <code>intersection</code>.</p>
+
+<h2>Dùng trong hocphi</h2>
+<pre><code>type HocSinh = { id: number; ten: string; lop: string };
+
+// Dựng chỉ mục một lần, tra nhiều lần
+const hocSinhTheoId = new Map(dsHocSinh.map((hs) =&gt; [hs.id, hs] as const));
+const idDaDong = new Set(phieuThu.map((p) =&gt; p.hocSinhId));
+
+const chuaDong = dsHocSinh.filter((hs) =&gt; !idDaDong.has(hs.id));
+const tenTrenPhieu = phieuThu.map((p) =&gt; hocSinhTheoId.get(p.hocSinhId)?.ten ?? '(không rõ)');
+
+// Trả về cho client: đổi Map sang dạng JSON được
+return c.json(Object.fromEntries(hocSinhTheoId));</code></pre>
+<p>Ở tuần 3, khi dữ liệu nằm trong PostgreSQL, "dựng chỉ mục để tra nhanh" chính là <code>CREATE INDEX</code>, và ghép hai danh sách theo id là <code>JOIN</code>. Ý tưởng giống hệt, chỉ là database làm thay bạn.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Object rỗng <code>{}</code> không có khoá nào."</span><span class="fix">Nó kế thừa constructor, toString... từ prototype. Dùng Map, hoặc Object.hasOwn để kiểm.</span></p>
+<p><span class="wrong">"Object giữ khoá theo thứ tự tôi thêm vào."</span><span class="fix">Khoá dạng số nguyên luôn lên đầu theo thứ tự tăng. Map mới giữ đúng thứ tự thêm.</span></p>
+<p><span class="wrong">"<code>JSON.stringify(map)</code> ra nội dung của Map."</span><span class="fix">Ra {}. Đổi bằng Object.fromEntries(map) hoặc [...map] trước.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Cần bỏ các tên trùng trong một mảng 5.000 tên. Viết một dòng.</summary><div><p><code>[...new Set(ds)]</code>. Set chỉ giữ mỗi giá trị một lần, và giữ thứ tự xuất hiện đầu tiên.</p></div></details>
+<details><summary>Dùng <code>{}</code> đếm số học sinh theo lớp, với lớp là chuỗi '9A', '9B'. Có vấn đề gì không?</summary><div><p>Ổn trong trường hợp này: khoá là chuỗi không phải số nguyên, không trùng tên thuộc tính có sẵn. Nhưng nếu khoá đến từ người dùng, hoặc là id dạng số, dùng <code>Map</code> an toàn hơn.</p></div></details>
+<details><summary>Vì sao <code>new Set([{ id: 1 }, { id: 1 }]).size</code> là 2?</summary><div><p>Set so object theo tham chiếu. Hai object literal là hai object khác nhau. Muốn bỏ trùng theo id thì Set các id, hoặc Map từ id ra object.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Khi nào bạn dùng Map thay cho object?</summary><div><p>Khi đó là từ điển thật: khoá do dữ liệu quyết định, thêm bớt thường xuyên, khoá không phải chuỗi, cần đúng thứ tự thêm, hoặc cần <code>size</code>. Object thường hợp cho bản ghi có các trường cố định, và cho dữ liệu cần ra JSON trực tiếp.</p></div></details>
+<details><summary>Kiểm một giá trị có trong mảng và trong Set khác nhau thế nào về tốc độ?</summary><div><p><code>array.includes</code> dò từng phần tử, thời gian tăng theo độ dài mảng, O(n). <code>set.has</code> dùng bảng băm, gần như không đổi dù tập lớn, O(1) trung bình. Kiểm nhiều lần thì dựng Set một lần rồi tra.</p></div></details>
+<details><summary>Bảng băm hoạt động thế nào, nói đơn giản?</summary><div><p>Một hàm băm tính từ khoá ra một con số, dùng làm vị trí trong một mảng bên dưới. Tra cứu chỉ cần tính lại vị trí đó, không cần dò. Hai khoá ra cùng vị trí (va chạm) thì được xếp chung một ngăn và dò trong ngăn nhỏ đó.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Mảng cho thứ tự, Map cho tra theo khoá, Set cho "có hay không" và bỏ trùng.</li>
+<li>Object làm từ điển có bẫy: khoá kế thừa từ prototype, khoá số nguyên bị xếp lên đầu, khoá luôn thành chuỗi.</li>
+<li>Tra cứu nhiều lần thì dựng Map hoặc Set một lần; Map và Set phải đổi sang object hay mảng trước khi ra JSON.</li>
+</ol>
+</div>

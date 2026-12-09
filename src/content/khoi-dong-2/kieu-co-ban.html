@@ -1,0 +1,136 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Kiểu trong TypeScript mô tả <strong>hình dạng</strong> của giá trị: số, chuỗi, object có những trường nào, mảng chứa gì. Phần lớn kiểu được <strong>suy ra</strong> từ giá trị; bạn chỉ viết kiểu ở ranh giới, như tham số hàm và dữ liệu dùng chung giữa nhiều file.</p>
+<p>Hình dung mẫu phiếu thu in sẵn: ô "Họ tên" chỉ ghi chữ, ô "Số tiền" chỉ ghi số, ô "Ghi chú" để trống cũng được. Kiểu là mẫu phiếu đó; TypeScript là người soát phiếu điền sai ô trước khi nộp.</p>
+</div>
+
+<h2>Vì sao phải viết kiểu, và vì sao không viết khắp nơi</h2>
+<p>Viết kiểu cho mọi biến làm code dài gấp đôi mà không thêm thông tin gì:</p>
+<pre><code>const lop: string = '9A';                       // thừa: '9A' đã là chuỗi
+const ds: number[] = [1, 2, 3].map((x: number): number =&gt; x * 2); // thừa cả ba chỗ</code></pre>
+<p>Nhưng có những chỗ TypeScript không đoán được, hoặc đoán rộng hơn ý bạn: tham số hàm (không có giá trị để đoán), object dùng ở nhiều file (cần một tên chung), và giá trị chỉ được phép là vài chuỗi cố định. Bài này là về việc biết viết kiểu ở đâu.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Suy luận kiểu (type inference)</dt><dd>TypeScript tự tính kiểu từ giá trị: <code>const n = 8</code> thì n có kiểu <code>8</code>; <code>let n = 8</code> thì là <code>number</code>.</dd>
+<dt><code>type</code></dt><dd>Đặt tên cho một kiểu: <code>type HoaDon = { ... }</code>.</dd>
+<dt><code>interface</code></dt><dd>Cách khác để đặt tên cho kiểu object. Khác <code>type</code> ở chỗ khai báo trùng tên thì được gộp lại.</dd>
+<dt>Trường tuỳ chọn (<code>?</code>)</dt><dd><code>ghiChu?: string</code>: có thể không có. Kiểu khi đọc là <code>string | undefined</code>.</dd>
+<dt><code>readonly</code></dt><dd>Trường không gán lại được sau khi tạo. Chỉ kiểm lúc biên dịch.</dd>
+<dt>Kiểu literal</dt><dd>Kiểu chỉ gồm đúng một giá trị: <code>'da-dong'</code>, <code>9</code>. Ghép bằng <code>|</code> thành tập giá trị cho phép.</dd>
+<dt>Tuple</dt><dd>Mảng có độ dài và kiểu từng vị trí cố định: <code>[string, number]</code>.</dd>
+<dt><code>as const</code></dt><dd>Bảo TypeScript suy ra kiểu hẹp nhất và chỉ đọc: <code>[9, 'A'] as const</code> là <code>readonly [9, 'A']</code>.</dd>
+</dl>
+
+<h2>TypeScript quyết định kiểu thế nào</h2>
+<ol class="steps">
+<li><strong>Có chú thích</strong> thì dùng chú thích, và kiểm giá trị gán vào có khớp không.</li>
+<li><strong>Không có chú thích</strong> thì suy ra từ giá trị khởi tạo. <code>const</code> giữ kiểu literal hẹp (<code>9</code>), <code>let</code> mở rộng ra (<code>number</code>) vì bạn có thể gán lại.</li>
+<li><strong>Giá trị hàm trả về</strong> được suy ra từ các câu <code>return</code>. Tham số thì không suy ra được, phải viết.</li>
+<li><strong>Object literal gán vào biến có kiểu</strong> bị kiểm thừa trường: viết dư một trường mà kiểu không có là lỗi, thường là do gõ sai tên.</li>
+<li><strong>Hai kiểu khớp nhau nếu hình dạng khớp</strong>, không cần cùng tên. TypeScript so cấu trúc, không so tên kiểu.</li>
+</ol>
+
+<h2>Kiểu cho dữ liệu của hocphi</h2>
+<pre><code>type TrangThai = 'chua-dong' | 'da-dong' | 'mien-giam';
+
+type HocSinh = {
+  id: number;
+  ten: string;
+  lop: string;
+};
+
+type HoaDon = {
+  readonly id: number;
+  hocSinhId: number;
+  thang: string;          // '2026-12'
+  soTien: number;         // đồng, số nguyên
+  trangThai: TrangThai;
+  ghiChu?: string;
+};
+
+function tinhHocPhi(soBuoi: number, gia: number) {   // kiểu trả về được suy ra: number
+  return soBuoi * gia;
+}</code></pre>
+<p><code>number</code> không phân biệt số nguyên với số thực, nên chú thích <code>// đồng, số nguyên</code> vẫn cần. Kiểu mô tả được nhiều, nhưng không mô tả hết quy tắc nghiệp vụ.</p>
+
+<h2><code>type</code> hay <code>interface</code></h2>
+<div class="tbl"><table>
+<thead><tr><th></th><th><code>type</code></th><th><code>interface</code></th></tr></thead>
+<tbody>
+<tr><td>Mô tả object</td><td>Được</td><td>Được</td></tr>
+<tr><td>Union, literal, tuple</td><td>Được: <code>'a' | 'b'</code></td><td>Không</td></tr>
+<tr><td>Khai báo trùng tên</td><td>Lỗi</td><td>Tự gộp lại, dễ gộp nhầm</td></tr>
+<tr><td>Mở rộng</td><td><code>A &amp; { x: number }</code></td><td><code>interface B extends A</code></td></tr>
+</tbody>
+</table></div>
+<p>Trong lộ trình này dùng <code>type</code> cho mọi thứ, vì nó làm được cả union. Khi đọc code của thư viện bạn sẽ gặp <code>interface</code>, và với object thì hai cái gần như thay được cho nhau.</p>
+
+<h2>Làm thử: đoán kiểu trước khi di chuột</h2>
+<p>Tạo <code>kieu.ts</code>. Trước khi chạy, ghi vào notes kiểu mà bạn nghĩ TypeScript suy ra cho <code>lop</code>, <code>khoi</code>, <code>hs</code>, <code>cap</code>, <code>tien</code>. Rồi mở file trong VS Code, di chuột lên từng tên để so, và chạy <code>node kieu.ts</code>.</p>
+<pre><code>let lop = '9A';
+const khoi = 9;
+const hs = { ten: 'An', lop: '9A', soBuoi: 8 };
+const cap = [9, 'A'] as const;
+
+type HoaDon = {
+  readonly id: number;
+  hocSinh: string;
+  soTien: number;
+  ghiChu?: string;
+};
+
+const hd: HoaDon = { id: 1, hocSinh: 'An', soTien: 800000 };
+console.log(hd.ghiChu?.toUpperCase() ?? '(không ghi chú)');
+console.log(typeof lop, typeof khoi, cap.length, Object.keys(hs).length);
+
+function tinhHocPhi(soBuoi: number, gia: number) {
+  return soBuoi * gia;
+}
+const tien = tinhHocPhi(8, 150000);
+console.log(tien.toLocaleString('vi-VN'));</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>(không ghi chú)
+string number 2 3
+1.200.000</code></pre>
+<p>Kiểu suy ra: <code>lop: string</code>, <code>khoi: 9</code>, <code>hs: { ten: string; lop: string; soBuoi: number }</code>, <code>cap: readonly [9, "A"]</code>, <code>tien: number</code>.</p>
+<p>Giờ thêm từng dòng dưới đây vào cuối file, chạy <code>npx tsc</code>, và đoán trước lỗi:</p>
+<pre><code>hd.id = 2;
+const hd2: HoaDon = { id: 2, hocSinh: 'Bình', soTien: 800000, giamGia: 10 };
+console.log(hd.ghiChu.length);
+lop = 9;</code></pre>
+<p>Bốn lỗi, theo thứ tự: <code>TS2540</code> không gán được <code>id</code> vì readonly; <code>TS2353</code> object không được có <code>giamGia</code>; <code>TS18048</code> <code>hd.ghiChu</code> có thể là undefined; <code>TS2322</code> không gán được number cho string.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Đặt các kiểu dùng chung vào một file, ví dụ <code>src/kieu.ts</code>, và import ở mọi nơi cần. Đổi một trường trong <code>HoaDon</code> thì <code>tsc</code> chỉ ra mọi chỗ phải sửa theo. Từ tuần 1, phần lớn các kiểu này sẽ được suy ra từ schema zod bằng <code>z.infer</code>, để kiểu và phép kiểm lúc chạy luôn khớp nhau.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Viết kiểu cho mọi biến thì code an toàn hơn."</span><span class="fix">Không an toàn hơn, chỉ dài hơn. Viết kiểu ở tham số hàm và dữ liệu dùng chung; còn lại để TypeScript suy ra.</span></p>
+<p><span class="wrong">"<code>readonly</code> làm object không sửa được lúc chạy."</span><span class="fix">Chỉ kiểm lúc biên dịch. Lúc chạy cần Object.freeze nếu thật sự muốn khoá.</span></p>
+<p><span class="wrong">"Hai kiểu khác tên thì không gán cho nhau được."</span><span class="fix">TypeScript so hình dạng. Cùng các trường cùng kiểu thì gán được, dù tên kiểu khác.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>const a = 'da-dong'</code> và <code>let b = 'da-dong'</code> có kiểu gì?</summary><div><p><code>a</code> có kiểu literal <code>'da-dong'</code> vì không gán lại được. <code>b</code> có kiểu <code>string</code> vì có thể gán chuỗi khác. Vì vậy gán <code>b</code> vào chỗ cần <code>TrangThai</code> là lỗi.</p></div></details>
+<details><summary>Đọc <code>hd.ghiChu.length</code> với <code>ghiChu?: string</code> thì tsc báo gì, sửa thế nào?</summary><div><p>Báo <code>ghiChu</code> có thể là <code>undefined</code>. Sửa bằng <code>hd.ghiChu?.length</code>, hoặc kiểm <code>if (hd.ghiChu)</code> trước khi đọc.</p></div></details>
+<details><summary>Vì sao tham số hàm phải viết kiểu còn kiểu trả về thì thường không?</summary><div><p>Tham số không có giá trị để suy ra; không viết thì nó là <code>any</code> và <code>strict</code> báo lỗi. Kiểu trả về được suy ra từ các câu <code>return</code>.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary><code>type</code> và <code>interface</code> khác nhau thế nào? Bạn dùng cái nào?</summary><div><p>Cả hai mô tả được object. <code>type</code> mô tả được thêm union, literal, tuple. <code>interface</code> khai báo trùng tên thì tự gộp, tiện để mở rộng kiểu của thư viện nhưng dễ gộp nhầm. Tôi dùng <code>type</code> mặc định, <code>interface</code> khi cần mở rộng một interface có sẵn.</p></div></details>
+<details><summary>"TypeScript có hệ kiểu cấu trúc" nghĩa là gì?</summary><div><p>Hai kiểu tương thích nếu hình dạng tương thích, không cần cùng tên hay cùng khai báo. Object có đủ các trường mà kiểu yêu cầu thì gán được, kể cả khi nó được tạo ở chỗ khác với kiểu khác tên.</p></div></details>
+<details><summary>Khi nào bạn viết kiểu tường minh dù TypeScript suy ra được?</summary><div><p>Ở API công khai của module (hàm export), để thay đổi bên trong không lặng lẽ đổi kiểu trả về; và khi kiểu suy ra rộng hơn ý muốn, ví dụ cần union literal thay vì <code>string</code>.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Để TypeScript suy ra kiểu; viết kiểu ở tham số hàm và dữ liệu dùng chung.</li>
+<li><code>const</code> suy ra kiểu literal hẹp, <code>let</code> suy ra kiểu rộng; union literal như <code>'chua-dong' | 'da-dong'</code> giới hạn giá trị cho phép.</li>
+<li>Trường <code>?</code> có thể là undefined và phải kiểm trước khi dùng; <code>readonly</code> chỉ kiểm lúc biên dịch.</li>
+</ol>
+</div>

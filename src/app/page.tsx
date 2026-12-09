@@ -44,8 +44,14 @@ export default function Roadmap() {
           ready={ready}
           note={
             <>
-              Đã vững JavaScript, TypeScript và Git thì bỏ qua: làm{' '}
-              <Link href="/on-tap?tuan=k1">trắc nghiệm K1</Link>, đúng từ 80% trở lên thì vào thẳng tuần 1.
+              Đã vững JavaScript, TypeScript và Git thì bỏ qua: làm trắc nghiệm của từng tuần khởi động (
+              {warmups.map((w, i) => (
+                <span key={w.number}>
+                  {i > 0 && ', '}
+                  <Link href={`/on-tap?tuan=k${w.number}`}>K{w.number}</Link>
+                </span>
+              ))}
+              ), tuần nào đúng từ 80% trở lên thì bỏ qua tuần đó.
             </>
           }
         />

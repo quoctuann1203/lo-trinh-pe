@@ -1,0 +1,144 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Cây</strong> là dữ liệu mà mỗi nút có thể chứa các nút con có cùng dạng với nó. <strong>Đệ quy</strong> là hàm tự gọi lại chính nó trên một phần nhỏ hơn của bài toán, cho tới khi gặp trường hợp đủ đơn giản để trả lời ngay (điều kiện dừng). Đi hết một cái cây bằng đệ quy là cách tự nhiên nhất, vì hình dạng của code giống hình dạng của dữ liệu.</p>
+<p>Hình dung hiệu trưởng muốn biết tổng học phí cả trường. Thầy không tự đếm, thầy hỏi từng tổ trưởng khối. Mỗi tổ trưởng lại hỏi từng giáo viên chủ nhiệm. Giáo viên chủ nhiệm có sẵn con số của lớp mình nên trả lời ngay, không hỏi ai nữa. Câu trả lời cộng dồn ngược lên tới hiệu trưởng.</p>
+</div>
+
+<h2>Vì sao cần đệ quy</h2>
+<p>Vòng lặp hợp với dữ liệu phẳng: một mảng, đi từ đầu tới cuối. Nhưng nhiều dữ liệu thật lồng nhau mà không biết trước sâu mấy tầng: trường có khối, khối có lớp, có khi lớp còn có nhóm; thư mục chứa thư mục; JSON chứa object chứa mảng chứa object. Viết bằng vòng lặp lồng nhau thì phải biết trước số tầng:</p>
+<pre><code>for (const khoi of truong.con)
+  for (const lop of khoi.con)
+    tong += lop.hocPhi;   // thêm một tầng "nhóm" là code sai, phải viết thêm một vòng for</code></pre>
+<p>Hàm đệ quy không quan tâm cây sâu bao nhiêu: nó chỉ cần biết xử lý một nút, và giao các nút con cho chính nó.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Cây (tree)</dt><dd>Cấu trúc gồm các nút; mỗi nút có thể có nút con; có đúng một nút gốc không phải con của ai.</dd>
+<dt>Gốc, lá</dt><dd>Gốc: nút trên cùng. Lá: nút không có con.</dd>
+<dt>Độ sâu</dt><dd>Số tầng từ gốc tới lá xa nhất.</dd>
+<dt>Đệ quy (recursion)</dt><dd>Hàm gọi lại chính nó với đầu vào nhỏ hơn.</dd>
+<dt>Điều kiện dừng (base case)</dt><dd>Trường hợp hàm trả lời ngay, không gọi lại chính nó. Thiếu nó thì hàm gọi mãi.</dd>
+<dt>Call stack</dt><dd>Chồng các lần gọi hàm đang chờ kết quả (bài event loop ở tuần 1). Mỗi lần gọi đệ quy đặt thêm một tầng.</dd>
+<dt>Tràn stack</dt><dd>Chồng lần gọi vượt giới hạn của engine: <code>RangeError: Maximum call stack size exceeded</code>.</dd>
+</dl>
+
+<h2>Một hàm đệ quy chạy thế nào</h2>
+<ol class="steps">
+<li><strong>Kiểm điều kiện dừng trước</strong>: nút này là lá? Trả về giá trị của nó ngay.</li>
+<li><strong>Không phải lá</strong>: với mỗi nút con, gọi lại chính hàm này. Mỗi lần gọi được đặt lên call stack và chờ.</li>
+<li><strong>Lần gọi sâu nhất</strong> chạm tới lá và trả về đầu tiên. Tầng trên nhận kết quả, cộng lại, rồi trả về tiếp.</li>
+<li><strong>Kết quả dồn ngược lên</strong> cho tới lần gọi đầu tiên ở gốc.</li>
+<li><strong>Mỗi lần gọi phải tiến gần điều kiện dừng hơn</strong>: ở đây là đi xuống một tầng. Nếu không, hàm gọi mãi tới khi tràn stack.</li>
+</ol>
+<p>Cách nghĩ giúp viết đệ quy dễ hơn: đừng lần theo từng lần gọi trong đầu. Hãy <strong>tin</strong> rằng hàm đã đúng với các nút con, và chỉ hỏi: biết kết quả của từng con rồi thì tính kết quả của nút này thế nào?</p>
+
+<h2>Làm thử: cây học phí của một trường</h2>
+<p>Tạo <code>cay.ts</code>. Đoán ba con số ở dòng đầu và hình dạng phần in cây, rồi chạy <code>node cay.ts</code>.</p>
+<pre><code>type Nut = {
+  ten: string;
+  hocPhi?: number;   // chỉ lớp mới có
+  con?: Nut[];
+};
+
+const truong: Nut = {
+  ten: 'THCS Hoà Bình',
+  con: [
+    { ten: 'Khối 8', con: [{ ten: '8A', hocPhi: 12_000_000 }, { ten: '8B', hocPhi: 9_000_000 }] },
+    {
+      ten: 'Khối 9',
+      con: [
+        { ten: '9A', hocPhi: 15_000_000 },
+        { ten: 'CLB Toán', con: [{ ten: 'Toán nâng cao', hocPhi: 4_000_000 }] },
+      ],
+    },
+  ],
+};
+
+function tongHocPhi(nut: Nut): number {
+  if (!nut.con) return nut.hocPhi ?? 0;            // điều kiện dừng: nút lá
+  return nut.con.reduce((s, c) =&gt; s + tongHocPhi(c), 0);
+}
+
+function doSau(nut: Nut): number {
+  if (!nut.con) return 1;
+  return 1 + Math.max(...nut.con.map(doSau));
+}
+
+function inCay(nut: Nut, thut = ''): void {
+  console.log(`${thut}${nut.ten}`);
+  for (const c of nut.con ?? []) inCay(c, thut + '  ');
+}
+
+function tongHocPhiLap(goc: Nut): number {
+  let tong = 0;
+  const canXet: Nut[] = [goc];
+  while (canXet.length &gt; 0) {
+    const nut = canXet.pop()!;
+    if (nut.con) canXet.push(...nut.con);
+    else tong += nut.hocPhi ?? 0;
+  }
+  return tong;
+}
+
+console.log(tongHocPhi(truong), tongHocPhiLap(truong), doSau(truong));
+inCay(truong);
+
+function demNguoc(n: number): number {
+  return demNguoc(n - 1);
+}
+try {
+  demNguoc(3);
+} catch (e) {
+  console.log((e as Error).name, (e as Error).message);
+}</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>40000000 40000000 4
+THCS Hoà Bình
+  Khối 8
+    8A
+    8B
+  Khối 9
+    9A
+    CLB Toán
+      Toán nâng cao
+RangeError Maximum call stack size exceeded</code></pre>
+<p>Nhánh "CLB Toán" sâu hơn các nhánh khác một tầng, và cả ba hàm đều xử lý đúng mà không cần sửa gì. <code>tongHocPhiLap</code> làm cùng việc không dùng đệ quy: một mảng <code>canXet</code> đóng vai call stack, do bạn tự quản. Dấu <code>!</code> sau <code>pop()</code> bảo TypeScript "chỗ này chắc chắn không phải undefined", vì vòng <code>while</code> vừa kiểm mảng không rỗng. <code>demNguoc</code> thiếu điều kiện dừng nên gọi mãi tới khi Node dừng nó bằng <code>RangeError</code>.</p>
+
+<h2>Dùng trong hocphi</h2>
+<ul>
+<li><strong>Thư mục</strong>: ở tuần 6 bạn đọc file CSV trong một thư mục có thư mục con. <code>fs.readdirSync(thuMuc, { recursive: true })</code> đi hết cây cho bạn; muốn tự lọc hay dừng sớm thì viết hàm đệ quy giống <code>inCay</code>.</li>
+<li><strong>JSON lồng nhau</strong>: hàm tìm mọi trường <code>soTien</code> trong một phản hồi lồng nhiều tầng của ngân hàng là một hàm đệ quy trên object.</li>
+<li><strong>Cây trong database</strong>: bảng có cột <code>cha_id</code> trỏ về chính nó là một cây. PostgreSQL đi hết cây đó bằng <code>WITH RECURSIVE</code>, cùng ý tưởng điều kiện dừng và bước đệ quy.</li>
+<li><strong>Cây rất sâu</strong> (hàng chục nghìn tầng, hiếm với dữ liệu thật) thì dùng cách vòng lặp với mảng làm stack để khỏi tràn.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Đệ quy chậm và nguy hiểm, nên tránh."</span><span class="fix">Với dữ liệu dạng cây, đệ quy là cách rõ nhất. Chỉ cần điều kiện dừng đúng và cây không sâu tới hàng chục nghìn tầng.</span></p>
+<p><span class="wrong">"Muốn hiểu hàm đệ quy thì phải lần theo từng lần gọi."</span><span class="fix">Tin rằng hàm đúng với nút con, rồi chỉ kiểm hai thứ: điều kiện dừng, và cách ghép kết quả của các con.</span></p>
+<p><span class="wrong">"Có điều kiện dừng là hàm đệ quy sẽ dừng."</span><span class="fix">Mỗi lần gọi còn phải tiến gần điều kiện dừng hơn. Gọi lại với cùng đầu vào thì vẫn chạy mãi.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Trong <code>tongHocPhi</code>, điều kiện dừng là gì, và mỗi lần gọi tiến gần nó thế nào?</summary><div><p>Điều kiện dừng: nút không có <code>con</code> (là lá), trả <code>hocPhi</code>. Mỗi lần gọi đi xuống một nút con, sâu thêm một tầng, nên cuối cùng luôn chạm lá vì cây hữu hạn.</p></div></details>
+<details><summary>Viết hàm đệ quy đếm số lớp (số lá) trong cây.</summary><div><p><code>function demLop(n: Nut): number { if (!n.con) return 1; return n.con.reduce((s, c) =&gt; s + demLop(c), 0); }</code>. Cùng khung với <code>tongHocPhi</code>, chỉ đổi giá trị trả về ở lá.</p></div></details>
+<details><summary>Một nút có <code>con: []</code> (mảng rỗng). <code>tongHocPhi</code> trả gì cho nút đó?</summary><div><p><code>0</code>. Mảng rỗng là truthy nên không vào điều kiện dừng; <code>reduce</code> trên mảng rỗng với giá trị khởi đầu 0 trả 0. Đây là lý do luôn truyền giá trị khởi đầu cho reduce.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Đệ quy là gì? Một hàm đệ quy đúng cần những gì?</summary><div><p>Hàm giải bài toán bằng cách gọi lại chính nó trên bài toán con nhỏ hơn. Cần điều kiện dừng trả lời ngay mà không gọi lại, và bước đệ quy mà mỗi lần gọi tiến gần điều kiện dừng hơn.</p></div></details>
+<details><summary>Stack overflow trong đệ quy là gì, tránh thế nào?</summary><div><p>Mỗi lần gọi chiếm một tầng trên call stack; quá giới hạn thì engine ném <code>RangeError</code>. Nguyên nhân thường là thiếu hoặc sai điều kiện dừng. Với dữ liệu rất sâu, viết lại bằng vòng lặp và một mảng tự quản làm stack.</p></div></details>
+<details><summary>Khi nào bạn dùng đệ quy thay vì vòng lặp?</summary><div><p>Khi dữ liệu có dạng cây hay lồng nhau không biết trước độ sâu: thư mục, JSON, cây danh mục, comment trả lời comment. Với dữ liệu phẳng, vòng lặp rõ hơn.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Cây là nút chứa các nút con cùng dạng; đệ quy xử lý một nút rồi giao các con cho chính nó.</li>
+<li>Mỗi hàm đệ quy cần điều kiện dừng, và mỗi lần gọi phải tiến gần nó hơn; thiếu thì tràn stack.</li>
+<li>Viết đệ quy bằng cách tin hàm đúng với nút con, chỉ lo cách ghép kết quả; cây quá sâu thì dùng vòng lặp với mảng làm stack.</li>
+</ol>
+</div>

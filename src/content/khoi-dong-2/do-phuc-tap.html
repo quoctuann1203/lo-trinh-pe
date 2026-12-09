@@ -1,0 +1,113 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Độ phức tạp</strong> (viết bằng Big O) trả lời một câu: dữ liệu lớn lên thì số bước code phải làm lớn lên thế nào. O(1) là không đổi, O(n) là tăng cùng tỉ lệ, O(n²) là dữ liệu gấp đôi thì việc gấp bốn. Nó không đo số giây, nó đo <strong>hình dạng</strong> của sự chậm đi.</p>
+<p>Hình dung cô giáo trả bài. Đọc tên từng em một lượt: lớp gấp đôi thì mất gấp đôi thời gian (O(n)). Với mỗi em, lại dò cả sổ từ đầu để tìm điểm: lớp gấp đôi thì mất gấp bốn (O(n²)). Có sổ ghi sẵn điểm theo số thứ tự thì mỗi em tra ngay (O(1)).</p>
+</div>
+
+<h2>Vì sao cần biết độ phức tạp</h2>
+<p>Code chậm hiếm khi chậm vì một dòng "nặng". Nó chậm vì một dòng nhẹ bị lặp lại số lần tăng nhanh theo dữ liệu. Đoạn này đọc rất tự nhiên:</p>
+<pre><code>const tenTrenHoaDon = hoaDon.map((hd) =&gt; hocSinh.find((hs) =&gt; hs.id === hd.hocSinhId)?.ten);</code></pre>
+<p>Với 30 hoá đơn và 30 học sinh, nó xong trong tích tắc. Với 20.000 hoá đơn và 20.000 học sinh, nó làm tới hàng trăm triệu phép so sánh, và trên máy thử của bài này mất hơn một giây. Một trang mà mỗi lần tải chờ một giây vì đúng một dòng như vậy là chuyện rất hay gặp.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>n</dt><dd>Kích thước dữ liệu vào: số học sinh, số hoá đơn, số dòng trong bảng.</dd>
+<dt>Big O</dt><dd>Cách viết tốc độ tăng của số bước khi n lớn, bỏ qua hằng số và phần nhỏ: <code>3n + 5</code> viết là O(n).</dd>
+<dt>O(1)</dt><dd>Hằng số: không phụ thuộc n. Đọc <code>ds[i]</code>, <code>map.get(k)</code>, <code>set.has(x)</code>.</dd>
+<dt>O(log n)</dt><dd>Mỗi bước bỏ được một nửa: tìm nhị phân trong mảng đã sắp xếp, tra chỉ mục của database.</dd>
+<dt>O(n)</dt><dd>Đi qua mỗi phần tử một lần: <code>map</code>, <code>filter</code>, <code>find</code>, <code>includes</code>.</dd>
+<dt>O(n log n)</dt><dd>Sắp xếp: <code>sort</code>, <code>toSorted</code>.</dd>
+<dt>O(n²)</dt><dd>Với mỗi phần tử lại đi qua cả danh sách: vòng lặp lồng nhau, <code>find</code> trong <code>map</code>.</dd>
+<dt>Trường hợp xấu nhất</dt><dd>Big O thường nói về lúc tệ nhất, ví dụ <code>find</code> không thấy và phải dò hết.</dd>
+</dl>
+
+<h2>Đếm độ phức tạp của một đoạn code thế nào</h2>
+<ol class="steps">
+<li><strong>Tìm các vòng lặp</strong>, kể cả vòng lặp ẩn trong method: <code>map</code>, <code>filter</code>, <code>find</code>, <code>includes</code>, <code>indexOf</code>, spread <code>[...ds]</code> đều đi qua cả mảng.</li>
+<li><strong>Vòng lặp nối tiếp nhau thì cộng</strong>: một <code>filter</code> rồi một <code>map</code> là O(n) + O(n), vẫn là O(n).</li>
+<li><strong>Vòng lặp lồng trong nhau thì nhân</strong>: <code>find</code> (n) nằm trong <code>map</code> (n) là O(n × n) = O(n²). Hai danh sách khác cỡ thì là O(n × m).</li>
+<li><strong>Bỏ hằng số và phần nhỏ</strong>: chỉ giữ phần lớn nhanh nhất khi n lớn.</li>
+<li><strong>Thử nhân đôi n trong đầu</strong>: O(n) thì việc gấp đôi, O(n²) thì gấp bốn, O(1) thì như cũ. Đó là ý nghĩa thực tế của Big O.</li>
+</ol>
+
+<h2>Các mức hay gặp, với n = 20.000</h2>
+<div class="tbl"><table>
+<thead><tr><th>Mức</th><th>Số bước, cỡ chừng</th><th>Ví dụ trong hocphi</th></tr></thead>
+<tbody>
+<tr><td>O(1)</td><td>1</td><td><code>hocSinhTheoId.get(7)</code></td></tr>
+<tr><td>O(log n)</td><td>15</td><td>Tra theo cột có chỉ mục trong PostgreSQL</td></tr>
+<tr><td>O(n)</td><td>20.000</td><td>Tính tổng học phí của mọi hoá đơn</td></tr>
+<tr><td>O(n log n)</td><td>khoảng 300.000</td><td>Sắp xếp hoá đơn theo ngày</td></tr>
+<tr><td>O(n²)</td><td>400.000.000</td><td><code>find</code> học sinh cho từng hoá đơn</td></tr>
+</tbody>
+</table></div>
+
+<h2>Làm thử: đo bằng số thật</h2>
+<p>Tạo <code>do.ts</code>. Trước khi chạy, đoán: cách hai nhanh hơn cách một bao nhiêu lần? Rồi chạy <code>node do.ts</code> vài lần.</p>
+<pre><code>type HocSinh = { id: number; ten: string };
+type HoaDon = { id: number; hocSinhId: number; soTien: number };
+
+const N = 20_000;
+const hocSinh: HocSinh[] = Array.from({ length: N }, (_, i) =&gt; ({ id: i + 1, ten: `HS ${i + 1}` }));
+const hoaDon: HoaDon[] = Array.from({ length: N }, (_, i) =&gt; ({ id: i + 1, hocSinhId: N - i, soTien: 800000 }));
+
+function do_(ten: string, fn: () =&gt; unknown) {
+  const batDau = performance.now();
+  const kq = fn();
+  console.log(`${ten}: ${(performance.now() - batDau).toFixed(1)} ms`);
+  return kq;
+}
+
+const a = do_('find trong map', () =&gt;
+  hoaDon.map((hd) =&gt; hocSinh.find((hs) =&gt; hs.id === hd.hocSinhId)?.ten),
+) as string[];
+
+const b = do_('Map dựng một lần', () =&gt; {
+  const theoId = new Map(hocSinh.map((hs) =&gt; [hs.id, hs] as const));
+  return hoaDon.map((hd) =&gt; theoId.get(hd.hocSinhId)?.ten);
+}) as string[];
+
+console.log(a[0], b[0], a.length === b.length);</code></pre>
+<p><strong>Kết quả mong đợi</strong> (số mili-giây khác nhau tuỳ máy; đây là một lần chạy trên máy thử của bài):</p>
+<pre><code>find trong map: 1244.4 ms
+Map dựng một lần: 2.2 ms
+HS 20000 HS 20000 true</code></pre>
+<p>Hai cách cho cùng kết quả, chênh nhau vài trăm lần. Ghi hai con số của máy bạn vào <code>notes/k2.md</code>. Rồi đổi <code>N</code> thành <code>40_000</code> và chạy lại: trên máy thử, cách một tăng lên khoảng 3,5 giây, gần gấp ba, trong khi cách hai vẫn chỉ vài mili-giây. Số đo thật không bao giờ đúng tròn gấp bốn như lý thuyết, vì bộ nhớ đệm của CPU và bộ thu gom rác, nhưng hình dạng thì rõ: một cách tăng nhanh hơn hẳn cách kia.</p>
+
+<h2>Dùng trong hocphi</h2>
+<ul>
+<li>Thấy <code>find</code>, <code>filter</code>, <code>includes</code> nằm trong một vòng lặp khác thì dừng lại hỏi: dữ liệu này có thể lên vài nghìn dòng không? Nếu có, dựng <code>Map</code> hoặc <code>Set</code> trước vòng lặp.</li>
+<li>Trong database ở tuần 3, câu <code>WHERE hoc_sinh_id = 7</code> trên bảng không có chỉ mục là O(n): PostgreSQL đọc từng dòng. Có chỉ mục thì O(log n). <code>EXPLAIN</code> cho bạn thấy nó đang chọn cách nào.</li>
+<li>Đừng tối ưu theo cảm giác: đo trước, như bài này, rồi sửa chỗ thật sự chậm.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"O(n) nghĩa là chạy mất n mili-giây."</span><span class="fix">Big O không đo thời gian. Nó nói thời gian tăng theo n thế nào khi n lớn.</span></p>
+<p><span class="wrong">"Dùng map, filter thay vòng for thì nhanh hơn."</span><span class="fix">Cùng là O(n). Chậm hay nhanh là do có lồng vòng lặp hay không, không phải do cú pháp.</span></p>
+<p><span class="wrong">"Dữ liệu nhỏ thì độ phức tạp không quan trọng."</span><span class="fix">Đúng ở hôm nay. Nhưng dữ liệu của sản phẩm thật lớn dần, và O(n²) là thứ hỏng đầu tiên.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>ds.filter(...).map(...).reduce(...)</code> có độ phức tạp gì?</summary><div><p>O(n). Ba lần đi qua mảng nối tiếp nhau là 3n, bỏ hằng số còn O(n).</p></div></details>
+<details><summary><code>hocSinh.filter((hs) =&gt; !daDong.includes(hs.id))</code> với <code>daDong</code> là mảng. Độ phức tạp, và sửa thế nào?</summary><div><p>O(n × m): mỗi học sinh dò cả mảng <code>daDong</code>. Đổi <code>daDong</code> thành <code>Set</code> trước, rồi dùng <code>daDong.has(hs.id)</code>: còn O(n + m).</p></div></details>
+<details><summary>Dữ liệu tăng từ 1.000 lên 10.000 dòng. Một hàm O(n²) chậm đi khoảng bao nhiêu lần?</summary><div><p>Khoảng 100 lần: n gấp 10 thì n² gấp 100.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Big O là gì? Vì sao bỏ qua hằng số?</summary><div><p>Big O mô tả số bước của thuật toán tăng thế nào khi kích thước dữ liệu tăng, thường xét trường hợp xấu nhất. Bỏ hằng số vì khi n đủ lớn, cách tăng (tuyến tính hay bình phương) quyết định nhiều hơn hệ số phía trước.</p></div></details>
+<details><summary>Bạn tìm và sửa một đoạn code chậm thế nào?</summary><div><p>Đo trước để biết chậm ở đâu, bằng profiler hay <code>performance.now()</code>. Tìm vòng lặp lồng nhau và tra cứu tuyến tính trong vòng lặp. Thay bằng chỉ mục (Map, Set), hoặc đẩy việc ghép dữ liệu xuống database với JOIN và index. Đo lại sau khi sửa.</p></div></details>
+<details><summary>Độ phức tạp của <code>map.get</code>, <code>array.includes</code>, <code>array.sort</code>?</summary><div><p><code>map.get</code> O(1) trung bình. <code>array.includes</code> O(n). <code>array.sort</code> O(n log n).</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Big O nói số bước tăng thế nào khi dữ liệu tăng: O(1), O(log n), O(n), O(n log n), O(n²).</li>
+<li>Vòng lặp nối tiếp thì cộng, lồng nhau thì nhân; <code>find</code>, <code>includes</code> trong một vòng lặp khác là O(n²).</li>
+<li>Dựng Map hoặc Set một lần rồi tra; và luôn đo bằng số thật trước khi tối ưu.</li>
+</ol>
+</div>

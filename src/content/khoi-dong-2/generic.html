@@ -1,0 +1,132 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Generic</strong> là tham số cho kiểu. Như hàm nhận giá trị qua tham số, kiểu generic nhận một kiểu qua <code>&lt;T&gt;</code>. Nhờ vậy một hàm dùng được cho mọi kiểu dữ liệu mà vẫn giữ đúng kiểu, thay vì rơi về <code>any</code>.</p>
+<p>Hình dung cái khay chia ngăn ở căng tin. Khay không quan tâm ngăn đựng cơm hay đựng canh; nhưng đã bỏ canh vào ngăn nào thì lấy ra ở ngăn đó vẫn là canh. <code>Array&lt;T&gt;</code> là cái khay; <code>T</code> là thứ bạn bỏ vào.</p>
+</div>
+
+<h2>Vì sao cần generic</h2>
+<p>Viết một hàm lấy phần tử đầu tiên của mảng. Không có generic, bạn có hai lựa chọn, đều tệ:</p>
+<pre><code>function dauTienSo(ds: number[]): number | undefined { return ds[0]; }
+function dauTienHocSinh(ds: HocSinh[]): HocSinh | undefined { return ds[0]; }
+// ...mỗi kiểu một hàm giống hệt nhau
+
+function dauTienAny(ds: any[]) { return ds[0]; }
+const x = dauTienAny(['An']);
+x.toFixed(2);   // tsc không báo gì; lúc chạy: TypeError, chuỗi không có toFixed</code></pre>
+<p>Generic cho bạn một hàm duy nhất mà kiểu trả về đi theo kiểu đầu vào: truyền <code>string[]</code> thì nhận <code>string</code>, truyền <code>HocSinh[]</code> thì nhận <code>HocSinh</code>.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Tham số kiểu</dt><dd><code>T</code> trong <code>function f&lt;T&gt;(x: T)</code>. Một chỗ giữ cho kiểu sẽ được điền khi gọi hàm.</dd>
+<dt>Suy luận tham số kiểu</dt><dd>Thường không cần viết <code>f&lt;number&gt;(8)</code>: TypeScript nhìn đối số và tự điền <code>T</code>.</dd>
+<dt>Ràng buộc (<code>extends</code>)</dt><dd><code>&lt;T extends { id: number }&gt;</code>: T là kiểu gì cũng được, miễn có trường <code>id</code> là số.</dd>
+<dt>Kiểu generic</dt><dd>Kiểu nhận tham số: <code>type Result&lt;T&gt; = ...</code>, <code>Array&lt;T&gt;</code>, <code>Promise&lt;T&gt;</code>, <code>Map&lt;K, V&gt;</code>.</dd>
+<dt><code>Record&lt;K, V&gt;</code></dt><dd>Kiểu có sẵn cho object có khoá kiểu K và giá trị kiểu V.</dd>
+<dt><code>PropertyKey</code></dt><dd>Kiểu có sẵn gồm mọi thứ làm khoá object được: <code>string | number | symbol</code>.</dd>
+</dl>
+
+<h2>Generic hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Khai báo</strong> tham số kiểu sau tên hàm: <code>function dauTien&lt;T&gt;(ds: T[]): T | undefined</code>. T xuất hiện ở cả đầu vào và đầu ra, nối chúng với nhau.</li>
+<li><strong>Gọi hàm</strong>: <code>dauTien(['An', 'Bình'])</code>. TypeScript thấy đối số là <code>string[]</code>, nên điền <code>T = string</code>.</li>
+<li><strong>Kiểu trả về</strong> được tính lại với T đã điền: <code>string | undefined</code>.</li>
+<li><strong>Có ràng buộc</strong> thì TypeScript kiểm đối số có thoả không, và bên trong hàm bạn dùng được những gì ràng buộc hứa (như <code>x.id</code>).</li>
+<li><strong>Khi chạy</strong>, như mọi kiểu khác, T bị xoá. Generic không làm code chậm hơn hay khác đi.</li>
+</ol>
+
+<h2><code>Result&lt;T&gt;</code>: trả lỗi như một giá trị</h2>
+<p>Thay vì ném lỗi, hàm kiểm dữ liệu có thể trả về một trong hai: thành công kèm giá trị, hoặc thất bại kèm lý do. Kết hợp generic với discriminated union của bài trước:</p>
+<pre><code>type Result&lt;T&gt; = { ok: true; value: T } | { ok: false; error: string };</code></pre>
+<p>Người gọi buộc phải kiểm <code>r.ok</code> trước khi đọc <code>r.value</code>, vì trong nhánh <code>ok: false</code> không có <code>value</code>. Lỗi không thể bị quên như khi quên <code>try/catch</code>. Đây cũng là ý tưởng đứng sau <code>safeParse</code> của zod ở tuần 1, chỉ khác tên trường: nó trả <code>{ success: true, data }</code> hoặc <code>{ success: false, error }</code>.</p>
+
+<h2>Làm thử: ba hàm generic cho hocphi</h2>
+<p>Tạo <code>generic.ts</code>, đoán từng dòng in ra, rồi chạy <code>node generic.ts</code> và <code>npx tsc</code>.</p>
+<pre><code>type Result&lt;T&gt; = { ok: true; value: T } | { ok: false; error: string };
+
+function docSoBuoi(raw: string): Result&lt;number&gt; {
+  const n = Number(raw);
+  if (raw.trim() === '' || !Number.isInteger(n) || n &lt;= 0) {
+    return { ok: false, error: `Số buổi không hợp lệ: "${raw}"` };
+  }
+  return { ok: true, value: n };
+}
+
+function dauTien&lt;T&gt;(ds: T[]): T | undefined {
+  return ds[0];
+}
+
+function nhomTheo&lt;T, K extends PropertyKey&gt;(ds: T[], khoa: (x: T) =&gt; K): Record&lt;K, T[]&gt; {
+  const kq = {} as Record&lt;K, T[]&gt;;
+  for (const x of ds) {
+    const k = khoa(x);
+    (kq[k] ??= []).push(x);
+  }
+  return kq;
+}
+
+function timTheoId&lt;T extends { id: number }&gt;(ds: T[], id: number): T | undefined {
+  return ds.find((x) =&gt; x.id === id);
+}
+
+const hocSinh = [
+  { id: 1, ten: 'An', lop: '9A' },
+  { id: 2, ten: 'Bình', lop: '9B' },
+  { id: 3, ten: 'Chi', lop: '9A' },
+];
+
+for (const raw of ['8', '', 'tám']) {
+  const r = docSoBuoi(raw);
+  console.log(r.ok ? `OK ${r.value}` : `Lỗi: ${r.error}`);
+}
+console.log(dauTien(hocSinh)?.ten, dauTien&lt;number&gt;([]));
+console.log(Object.keys(nhomTheo(hocSinh, (h) =&gt; h.lop)));
+console.log(nhomTheo([800000, 600000, 800000], (x) =&gt; x)[800000].length);
+console.log(timTheoId(hocSinh, 3)?.ten);</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>OK 8
+Lỗi: Số buổi không hợp lệ: ""
+Lỗi: Số buổi không hợp lệ: "tám"
+An undefined
+[ '9A', '9B' ]
+2
+Chi</code></pre>
+<p>Di chuột lên <code>nhomTheo(hocSinh, (h) =&gt; h.lop)</code>: kiểu trả về là <code>Record&lt;string, { id: number; ten: string; lop: string }[]&gt;</code>. Cùng một hàm, gọi với mảng số thì ra <code>Record&lt;number, number[]&gt;</code>. Thử thêm dòng <code>timTheoId([{ ma: 1 }], 1)</code>: tsc báo lỗi vì phần tử không có <code>id</code>, đúng như ràng buộc <code>extends { id: number }</code>.</p>
+<p>Dòng <code>{} as Record&lt;K, T[]&gt;</code> là một chỗ dùng <code>as</code> có chủ đích: object rỗng chưa thoả kiểu cuối cùng, và vòng lặp ngay sau đó lấp đầy nó. <code>??=</code> gán khi vế trái là null hoặc undefined.</p>
+
+<h2>Dùng trong hocphi</h2>
+<ul>
+<li><code>Result&lt;T&gt;</code> cho mọi hàm đọc dữ liệu từ ngoài: dòng CSV, ô form, phản hồi của ngân hàng.</li>
+<li><code>nhomTheo</code> dùng chung cho học sinh theo lớp, hoá đơn theo tháng, phiếu thu theo phụ huynh.</li>
+<li>Ở tuần 5, <code>pool.query&lt;HoaDon&gt;(sql)</code> của thư viện PostgreSQL là một hàm generic: bạn nói kiểu của mỗi dòng, nó trả <code>rows: HoaDon[]</code>. Nhớ bài 1: đó vẫn là lời hứa, database không kiểm hộ bạn.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Generic là để code chạy với mọi kiểu, giống <code>any</code>."</span><span class="fix">any vứt bỏ kiểu. Generic giữ kiểu: vào string thì ra string.</span></p>
+<p><span class="wrong">"Gọi hàm generic phải luôn viết <code>&lt;Kieu&gt;</code>."</span><span class="fix">Thường TypeScript tự suy ra từ đối số. Chỉ viết khi nó không đoán được, như với mảng rỗng.</span></p>
+<p><span class="wrong">"<code>T extends X</code> nghĩa là T kế thừa class X."</span><span class="fix">Trong generic, extends là ràng buộc: T phải có ít nhất hình dạng của X.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>dauTien([800000, 600000])</code> có kiểu trả về là gì?</summary><div><p><code>number | undefined</code>. T được suy ra là <code>number</code>; có <code>undefined</code> vì mảng có thể rỗng.</p></div></details>
+<details><summary>Vì sao <code>timTheoId</code> cần <code>T extends { id: number }</code>?</summary><div><p>Bên trong hàm đọc <code>x.id</code>. Không có ràng buộc thì T là bất kỳ kiểu nào, và TypeScript không cho đọc <code>id</code> từ một kiểu không chắc có trường đó.</p></div></details>
+<details><summary><code>Result&lt;T&gt;</code> tốt hơn ném lỗi ở chỗ nào?</summary><div><p>Lỗi nằm trong kiểu trả về, nên người gọi buộc phải xử lý nhánh thất bại trước khi lấy giá trị. Ném lỗi thì kiểu không cho biết hàm có thể lỗi, và rất dễ quên bắt.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Generic là gì? Cho ví dụ bạn đã dùng.</summary><div><p>Là tham số cho kiểu, để hàm hay kiểu dùng được với nhiều kiểu mà vẫn giữ liên hệ giữa đầu vào và đầu ra. Ví dụ: <code>Array&lt;T&gt;</code>, <code>Promise&lt;T&gt;</code>, một <code>Result&lt;T&gt;</code> tự viết, hay <code>pool.query&lt;Row&gt;</code> của thư viện database.</p></div></details>
+<details><summary>Ràng buộc generic (<code>extends</code>) dùng làm gì?</summary><div><p>Giới hạn T vào những kiểu có ít nhất một hình dạng nhất định, để bên trong hàm dùng được các trường đó, và để TypeScript chặn lời gọi với kiểu không thoả.</p></div></details>
+<details><summary>Generic có ảnh hưởng gì lúc chạy không?</summary><div><p>Không. Như mọi kiểu, tham số generic bị xoá khi chạy. Vì vậy bên trong hàm không thể hỏi "T là kiểu gì" lúc chạy; muốn phân biệt thì phải truyền giá trị hoặc kiểm giá trị.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Generic là tham số cho kiểu: một hàm dùng cho nhiều kiểu mà vẫn giữ đúng kiểu, khác hẳn <code>any</code>.</li>
+<li><code>extends</code> ràng buộc T phải có một hình dạng tối thiểu; TypeScript thường tự suy ra T từ đối số.</li>
+<li><code>Result&lt;T&gt;</code> đưa lỗi vào kiểu trả về, nên người gọi không quên xử lý được.</li>
+</ol>
+</div>

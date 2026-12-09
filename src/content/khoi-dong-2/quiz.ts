@@ -1,0 +1,312 @@
+import type { WeekQuiz } from '../types';
+
+export const quiz: WeekQuiz = {
+  'vi-sao-typescript': [
+    {
+      q: 'File <code>a.ts</code> có một lỗi kiểu. Chạy <code>node a.ts</code> thì sao?',
+      correct: 'Vẫn chạy: Node chỉ xoá kiểu, không kiểm',
+      wrong: ['Không chạy, Node in lỗi kiểu rồi thoát', 'Chạy nhưng bỏ qua dòng có lỗi kiểu', 'Node tự gọi tsc trước, lỗi thì dừng lại'],
+      explain: 'Type stripping thay chú thích kiểu bằng khoảng trắng rồi chạy JavaScript còn lại. Kiểm kiểu là việc của <code>tsc</code> hoặc editor.',
+    },
+    {
+      q: '<code>const hs = JSON.parse(s) as HocSinh</code>. TypeScript đã kiểm gì về <code>s</code>?',
+      correct: 'Không kiểm gì cả',
+      wrong: ['Kiểm <code>s</code> có đủ mọi trường của <code>HocSinh</code>', 'Kiểm kiểu của từng trường lúc chạy', 'Kiểm <code>s</code> là JSON hợp lệ trước khi parse'],
+      explain: '<code>JSON.parse</code> trả <code>any</code>, và <code>as</code> chỉ bảo TypeScript tin bạn. Dữ liệu ngoài phải kiểm lúc chạy, như bằng zod.',
+    },
+    {
+      q: 'Vì sao <code>enum</code> không chạy được bằng <code>node file.ts</code>?',
+      correct: 'enum sinh ra object lúc chạy, không xoá đi được',
+      wrong: ['Node chưa hỗ trợ bất kỳ cú pháp TypeScript nào', 'enum chỉ chạy được trong trình duyệt', 'enum bị cấm trong mọi project dùng strict'],
+      explain: 'Node chỉ xoá được cú pháp thuần kiểu. <code>enum</code> cần sinh code, nên Node báo <code>ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX</code>. Dùng union chuỗi thay thế.',
+    },
+    {
+      q: 'Trong <code>tsconfig.json</code> của bài, <code>noEmit: true</code> có tác dụng gì?',
+      correct: 'tsc chỉ kiểm kiểu, không sinh file .js',
+      wrong: ['tsc không báo lỗi ra terminal nữa', 'Node không in gì ra console khi chạy', 'Bỏ qua kiểm kiểu cho file .ts'],
+      explain: 'Node tự chạy file .ts, nên không cần tsc sinh file JavaScript. tsc chỉ còn làm việc kiểm kiểu.',
+    },
+    {
+      q: 'Đoạn <code>[{"soBuoi":"8"},{"soBuoi":4}]</code> được parse rồi ép <code>as HocSinh[]</code>, tổng <code>soBuoi</code> bằng reduce khởi đầu 0 ra gì?',
+      correct: '<code>"084"</code>',
+      wrong: ['<code>12</code>', '<code>NaN</code>', 'tsc chặn lại, không chạy được'],
+      explain: 'Lúc chạy, <code>soBuoi</code> đầu tiên là chuỗi "8". <code>0 + "8"</code> là "08", rồi <code>"08" + 4</code> là "084". tsc không báo lỗi vì đã tin chữ <code>as</code>.',
+    },
+    {
+      q: 'Trong hocphi, dữ liệu nào phải kiểm thật lúc chạy?',
+      correct: 'Body của request và dữ liệu từ file, API ngoài',
+      wrong: ['Mọi biến có khai báo kiểu tường minh trong code', 'Chỉ những giá trị có kiểu <code>any</code> trong code', 'Không cần kiểm gì nếu đã bật <code>strict</code>'],
+      explain: 'Bên trong code thì tin kiểu. Ở cửa vào, nơi dữ liệu đến lúc chạy từ bên ngoài, kiểu không bảo vệ được gì, phải kiểm bằng code.',
+    },
+  ],
+  'kieu-co-ban': [
+    {
+      q: '<code>const khoi = 9</code> có kiểu gì?',
+      correct: '<code>9</code>',
+      wrong: ['<code>number</code>', '<code>any</code>', '<code>const</code>'],
+      explain: '<code>const</code> không gán lại được, nên TypeScript giữ kiểu literal hẹp nhất là <code>9</code>. Với <code>let khoi = 9</code> thì là <code>number</code>.',
+    },
+    {
+      q: 'Chỗ nào nên viết kiểu tường minh?',
+      correct: 'Tham số của hàm',
+      wrong: ['Mọi biến khai báo bằng <code>const</code>', 'Tham số của callback truyền vào <code>map</code>', 'Biến lưu kết quả của một phép tính số'],
+      explain: 'Tham số không có giá trị để suy ra, nên phải viết. Tham số callback của <code>map</code> được suy ra từ kiểu phần tử mảng.',
+    },
+    {
+      q: '<code>ghiChu?: string</code>. Khi đọc <code>hd.ghiChu</code>, kiểu là gì?',
+      correct: '<code>string | undefined</code>',
+      wrong: ['<code>string</code>', '<code>string | null</code>', '<code>any</code>'],
+      explain: 'Trường tuỳ chọn có thể không có, nên đọc ra có thể là undefined. Phải kiểm hoặc dùng <code>?.</code> trước khi gọi method.',
+    },
+    {
+      q: 'Gán <code>{ id: 2, hocSinh: "Bình", soTien: 800000, giamGia: 10 }</code> cho biến kiểu <code>HoaDon</code> (không có <code>giamGia</code>) thì sao?',
+      correct: 'tsc báo lỗi trường thừa',
+      wrong: ['tsc tự bỏ trường <code>giamGia</code> đi', 'Chạy bình thường, không có lỗi gì', 'tsc thêm <code>giamGia</code> vào kiểu <code>HoaDon</code>'],
+      explain: 'Object literal gán thẳng vào biến có kiểu bị kiểm trường thừa, vì trường thừa thường là gõ sai tên. Lỗi là TS2353.',
+    },
+    {
+      q: '<code>readonly id: number</code> ngăn được gì?',
+      correct: 'Gán lại <code>id</code> trong code, phát hiện lúc biên dịch',
+      wrong: ['Mọi thay đổi object lúc chạy, giống <code>Object.freeze</code>', 'Đọc <code>id</code> từ ngoài object', 'Lưu <code>id</code> xuống database'],
+      explain: 'readonly chỉ tồn tại lúc biên dịch. Lúc chạy object vẫn sửa được; muốn khoá thật thì dùng <code>Object.freeze</code>.',
+    },
+    {
+      q: 'Khác biệt nào giữa <code>type</code> và <code>interface</code> là đúng?',
+      correct: '<code>type</code> mô tả được union như <code>"a" | "b"</code>',
+      wrong: ['<code>interface</code> chạy nhanh hơn lúc chạy', 'Chỉ <code>interface</code> mới mô tả được object', '<code>type</code> không dùng được với generic'],
+      explain: 'Cả hai mô tả được object và dùng được với generic. <code>type</code> làm được thêm union, literal, tuple. Lúc chạy cả hai đều bị xoá.',
+    },
+  ],
+  'union-narrowing': [
+    {
+      q: 'Trong <code>case "mien-giam":</code> của switch trên <code>tt.loai</code>, đọc <code>tt.soTien</code> (chỉ trường hợp "da-dong" có) thì sao?',
+      correct: 'tsc báo lỗi: kiểu đã thu hẹp không có <code>soTien</code>',
+      wrong: ['Đọc được, ra <code>undefined</code> vì trường không có', 'Đọc được, vì union gộp đủ mọi trường của các trường hợp', 'Chỉ lỗi lúc chạy, tsc không biết trước được'],
+      explain: 'Sau phép kiểm <code>loai</code>, TypeScript chỉ còn trường hợp "mien-giam", không có <code>soTien</code>.',
+    },
+    {
+      q: '<code>unknown</code> và <code>any</code> khác nhau ở đâu?',
+      correct: '<code>unknown</code> buộc kiểm trước khi dùng',
+      wrong: ['<code>unknown</code> chỉ nhận <code>undefined</code> và <code>null</code>', '<code>any</code> an toàn hơn vì nhận mọi giá trị', 'Không khác, chỉ là hai tên của một kiểu'],
+      explain: 'Cả hai nhận mọi giá trị. <code>any</code> cho làm mọi thứ mà không kiểm. <code>unknown</code> không cho dùng tới khi thu hẹp được kiểu.',
+    },
+    {
+      q: 'Vì sao hàm <code>khongTheXayRa(x: never)</code> giúp bắt thiếu case?',
+      correct: 'Còn case chưa xử lý thì giá trị không phải never',
+      wrong: ['Nó ném lỗi lúc biên dịch khi được gọi', 'TypeScript cấm mọi hàm có tham số never', 'Nó tự sinh code cho các case còn thiếu'],
+      explain: 'Chỉ khi mọi trường hợp đã bị loại thì kiểu còn lại mới là never. Thiếu một case, kiểu còn lại là trường hợp đó, không gán được cho never, và tsc báo TS2345.',
+    },
+    {
+      q: 'Kiểu nào mô tả trạng thái hoá đơn tốt nhất?',
+      correct: 'Union các object, mỗi object có trường <code>loai</code> khác nhau',
+      wrong: [
+        'Một object với <code>trangThai: string</code> và mọi trường khác tuỳ chọn',
+        'Một <code>enum</code> cùng một object chứa mọi trường tuỳ chọn',
+        'Một <code>Record&lt;string, any&gt;</code> để thêm trường thoải mái',
+      ],
+      explain: 'Discriminated union chỉ cho phép tổ hợp hợp lệ: "da-dong" bắt buộc có thời điểm và số tiền, "mien-giam" bắt buộc có lý do.',
+    },
+    {
+      q: 'Phép kiểm nào <strong>không</strong> thu hẹp được <code>x: string | number</code> về <code>string</code>?',
+      correct: '<code>if (x !== null)</code>',
+      wrong: ['<code>if (typeof x === "string")</code>', '<code>if (typeof x !== "number")</code>', '<code>if (typeof x === "number") return;</code> rồi dùng x phía sau'],
+      explain: 'Cả string lẫn number đều khác null, nên phép kiểm đó không loại được gì. Ba cách còn lại đều loại trường hợp number.',
+    },
+    {
+      q: '<code>function f(x: string | null) { return x.length; }</code> với strict bật. tsc nói gì?',
+      correct: '<code>x</code> có thể là null',
+      wrong: ['Không lỗi, vì string có <code>length</code>', '<code>length</code> không tồn tại trên string', 'Hàm phải khai báo kiểu trả về'],
+      explain: 'Với strict, null không có thuộc tính nào. Phải kiểm <code>if (x === null)</code> trước, hoặc dùng <code>x?.length</code>.',
+    },
+  ],
+  generic: [
+    {
+      q: '<code>function dauTien&lt;T&gt;(ds: T[]): T | undefined</code>. <code>dauTien(["An", "Bình"])</code> có kiểu gì?',
+      correct: '<code>string | undefined</code>',
+      wrong: ['<code>any</code>', '<code>T</code>', '<code>string[]</code>'],
+      explain: 'TypeScript thấy đối số là <code>string[]</code> nên điền <code>T = string</code>. Có <code>undefined</code> vì mảng có thể rỗng.',
+    },
+    {
+      q: 'Generic khác <code>any</code> ở chỗ nào?',
+      correct: 'Generic giữ liên hệ giữa kiểu vào và kiểu ra',
+      wrong: ['Generic chạy nhanh hơn <code>any</code> lúc chạy vì đã biết kiểu', 'Generic chỉ dùng được với mảng và Promise có sẵn', '<code>any</code> kiểm chặt hơn generic vì nhận mọi kiểu'],
+      explain: 'Với <code>any</code>, truyền chuỗi vào thì ra <code>any</code>, gọi gì cũng được. Với generic, truyền chuỗi vào thì ra chuỗi, và tsc vẫn kiểm.',
+    },
+    {
+      q: '<code>&lt;T extends { id: number }&gt;</code> trong generic nghĩa là gì?',
+      correct: 'T phải có ít nhất trường <code>id</code> kiểu số',
+      wrong: ['T phải là class kế thừa từ một class có <code>id</code>', 'T chỉ được có đúng một trường là <code>id</code>', 'T được tạo thêm trường <code>id</code> lúc chạy'],
+      explain: 'Trong generic, <code>extends</code> là ràng buộc về hình dạng. Kiểu có thêm trường khác vẫn thoả, miễn có <code>id: number</code>.',
+    },
+    {
+      q: '<code>type Result&lt;T&gt; = { ok: true; value: T } | { ok: false; error: string }</code>. Đọc <code>r.value</code> khi chưa kiểm <code>r.ok</code> thì sao?',
+      correct: 'tsc báo lỗi vì nhánh <code>ok: false</code> không có <code>value</code>',
+      wrong: ['Được, <code>value</code> là <code>undefined</code> khi thất bại', 'Được, vì T có thể là bất kỳ kiểu nào', 'Chỉ lỗi lúc chạy khi <code>ok</code> là false'],
+      explain: 'Đó chính là điểm mạnh của Result: người gọi buộc phải kiểm thành công hay thất bại trước khi lấy giá trị.',
+    },
+    {
+      q: 'Khi nào phải viết tham số kiểu khi gọi, như <code>dauTien&lt;number&gt;([])</code>?',
+      correct: 'Khi TypeScript không suy ra được T từ đối số',
+      wrong: ['Mọi lần gọi một hàm generic, nếu không tsc báo lỗi', 'Khi hàm generic có từ hai tham số kiểu trở lên', 'Khi bật <code>strict</code> trong tsconfig của project'],
+      explain: 'Thường T được suy ra từ đối số. Mảng rỗng <code>[]</code> không cho biết gì về kiểu phần tử, nên viết rõ để có kiểu mong muốn.',
+    },
+    {
+      q: 'Lúc chạy, bên trong <code>function f&lt;T&gt;(x: T)</code>, có hỏi được "T là kiểu gì" không?',
+      correct: 'Không, T bị xoá khi chạy như mọi kiểu khác',
+      wrong: ['Có, viết <code>typeof T</code> là ra tên kiểu lúc chạy', 'Có, đọc <code>T.name</code> giống như với một class', 'Chỉ được khi T là một class hoặc một interface'],
+      explain: 'Generic chỉ tồn tại lúc biên dịch. Muốn phân biệt lúc chạy thì kiểm giá trị <code>x</code>, hoặc truyền thêm một tham số giá trị.',
+    },
+  ],
+  module: [
+    {
+      q: 'Một module được <code>import</code> ở ba file khác nhau. Code ở cấp ngoài cùng của nó chạy mấy lần?',
+      correct: 'Một lần',
+      wrong: ['Ba lần, mỗi file import một lần', 'Bốn lần, tính cả lần nạp đầu', 'Tuỳ file nào import trước'],
+      explain: 'Node nạp mỗi module một lần mỗi process và trả lại đúng module đó cho mọi lần import sau.',
+    },
+    {
+      q: '<code>package.json</code> có <code>"type": "module"</code>. File <code>cu.cjs</code> được nạp theo hệ nào?',
+      correct: 'CommonJS',
+      wrong: ['ES module, theo trường <code>"type"</code>', 'Node báo lỗi vì đuôi không khớp với <code>"type"</code>', 'Tuỳ file có dùng <code>import</code> hay không'],
+      explain: 'Đuôi <code>.cjs</code>/<code>.cts</code> luôn là CommonJS, <code>.mjs</code>/<code>.mts</code> luôn là ESM. <code>"type"</code> chỉ quyết định cho <code>.js</code> và <code>.ts</code>.',
+    },
+    {
+      q: 'Trong ESM, <code>import { tong } from "./tinh"</code> (thiếu đuôi) thì sao?',
+      correct: 'Node báo <code>ERR_MODULE_NOT_FOUND</code>',
+      wrong: ['Node tự thử thêm <code>.ts</code> rồi <code>.js</code>', 'Chạy được vì giống cách <code>require</code> tìm file', 'Chỉ tsc báo lỗi, Node vẫn chạy'],
+      explain: 'ESM trong Node không đoán đuôi file. Đường dẫn tương đối phải đầy đủ: <code>"./tinh.ts"</code>.',
+    },
+    {
+      q: '<code>dem.ts</code> có <code>export let soLanGoi = 0</code> và hàm <code>tang()</code> tăng nó. <code>main.ts</code> import <code>soLanGoi</code>, gọi <code>tang()</code> hai lần rồi in <code>soLanGoi</code>. In ra gì?',
+      correct: '<code>2</code>',
+      wrong: ['<code>0</code>, vì import nhận bản chép lúc nạp', '<code>undefined</code>, vì biến <code>let</code> không export được', 'Lỗi, vì không đọc được biến đã bị sửa'],
+      explain: 'Import trong ESM là live binding: tên được import nhìn thẳng vào biến của module gốc, nên thấy giá trị mới nhất.',
+    },
+    {
+      q: 'Vì sao kiểu nên được import bằng <code>import type</code>?',
+      correct: 'Kiểu không tồn tại lúc chạy, nên dòng import phải bị xoá',
+      wrong: ['<code>import type</code> nạp file nhanh hơn vì bỏ qua phần code', 'Để Node kiểm được kiểu của giá trị lúc chạy', 'Vì kiểu chỉ export được bằng default export, không có tên'],
+      explain: 'Không có <code>type</code>, Node đi tìm một export tên đó lúc chạy và báo SyntaxError vì nó không tồn tại. Với <code>verbatimModuleSyntax</code>, tsc báo lỗi TS1484 trước.',
+    },
+    {
+      q: 'Trong ES module, thay <code>__dirname</code> của CommonJS bằng gì?',
+      correct: '<code>import.meta.dirname</code>',
+      wrong: ['<code>process.cwd()</code>', '<code>module.dirname</code>', '<code>require.main.path</code>'],
+      explain: '<code>process.cwd()</code> là thư mục bạn đứng khi chạy lệnh, có thể khác thư mục chứa file. <code>import.meta.dirname</code> là thư mục của chính file đó.',
+    },
+  ],
+  'cau-truc-du-lieu': [
+    {
+      q: 'Cần kiểm nhiều lần "học sinh này đã đóng tiền chưa". Lưu danh sách id đã đóng bằng gì?',
+      correct: '<code>Set</code>',
+      wrong: ['Mảng, rồi dùng <code>includes</code>', 'Chuỗi nối các id bằng dấu phẩy', 'Mảng đã sắp xếp, rồi dùng <code>indexOf</code>'],
+      explain: '<code>set.has(id)</code> tra ngay nhờ bảng băm. <code>includes</code> và <code>indexOf</code> dò từng phần tử.',
+    },
+    {
+      q: '<code>Object.keys({ "10": "x", "9": "y", b: 1, a: 2 })</code> ra gì?',
+      correct: '<code>["9", "10", "b", "a"]</code>',
+      wrong: ['<code>["10", "9", "b", "a"]</code>', '<code>["9", "10", "a", "b"]</code>', '<code>["a", "b", "9", "10"]</code>'],
+      explain: 'Khoá dạng số nguyên luôn được xếp trước, theo thứ tự tăng. Các khoá chuỗi còn lại giữ thứ tự thêm vào.',
+    },
+    {
+      q: '<code>JSON.stringify(new Map([[1, "An"]]))</code> ra gì?',
+      correct: '<code>{}</code>',
+      wrong: ['<code>{"1":"An"}</code>', '<code>[[1,"An"]]</code>', 'Ném <code>TypeError</code>'],
+      explain: 'Map không có thuộc tính riêng nào để JSON đọc. Đổi bằng <code>Object.fromEntries(map)</code> hoặc <code>[...map]</code> trước khi gửi.',
+    },
+    {
+      q: 'Vì sao <code>"constructor" in {}</code> là <code>true</code>?',
+      correct: 'Object kế thừa <code>constructor</code> từ prototype',
+      wrong: ['Mọi object rỗng đều có sẵn một trường tên đó do Node thêm vào', 'Toán tử <code>in</code> luôn trả true với chuỗi', 'Đây là lỗi riêng của TypeScript'],
+      explain: 'Object thường có prototype là <code>Object.prototype</code>, nơi có <code>constructor</code>, <code>toString</code>... Dùng Map hoặc <code>Object.hasOwn</code> khi khoá đến từ dữ liệu.',
+    },
+    {
+      q: '<code>new Set([{ id: 1 }, { id: 1 }]).size</code> là bao nhiêu?',
+      correct: '<code>2</code>',
+      wrong: ['<code>1</code>', '<code>0</code>', 'Ném lỗi vì Set chỉ chứa giá trị nguyên thuỷ'],
+      explain: 'Set so object theo tham chiếu. Hai object literal là hai object khác nhau dù cùng nội dung.',
+    },
+    {
+      q: 'Khi nào object thường hợp hơn Map?',
+      correct: 'Bản ghi có các trường cố định, như <code>{ ten, lop, soTien }</code>',
+      wrong: ['Khoá là số và thêm bớt phần tử thường xuyên', 'Cần biết ngay số phần tử bằng thuộc tính <code>size</code>', 'Khoá là một object khác, so theo tham chiếu'],
+      explain: 'Object thường là "bản ghi": tên trường biết trước, ra JSON trực tiếp. Từ điển có khoá do dữ liệu quyết định thì dùng Map.',
+    },
+  ],
+  'do-phuc-tap': [
+    {
+      q: '<code>hoaDon.map((hd) =&gt; hocSinh.find((hs) =&gt; hs.id === hd.hocSinhId))</code> với n hoá đơn và n học sinh có độ phức tạp gì?',
+      correct: 'O(n²)',
+      wrong: ['O(n)', 'O(n log n)', 'O(1)'],
+      explain: '<code>find</code> đi qua tới n học sinh, và nằm trong <code>map</code> chạy n lần: n × n.',
+    },
+    {
+      q: 'Dữ liệu tăng từ 1.000 lên 10.000 dòng. Một hàm O(n²) chậm đi khoảng bao nhiêu lần?',
+      correct: 'Khoảng 100 lần',
+      wrong: ['Khoảng 10 lần', 'Khoảng 20 lần', 'Không đổi'],
+      explain: 'n gấp 10 thì n² gấp 100. Đó là ý nghĩa thực tế của Big O: biết code chậm đi thế nào khi dữ liệu lớn lên.',
+    },
+    {
+      q: '<code>ds.filter(...).map(...).reduce(...)</code> có độ phức tạp gì?',
+      correct: 'O(n)',
+      wrong: ['O(n³)', 'O(3n²)', 'O(n log n)'],
+      explain: 'Ba lần đi qua mảng nối tiếp nhau là cộng: 3n. Bỏ hằng số còn O(n). Chỉ khi lồng nhau mới nhân.',
+    },
+    {
+      q: 'Câu nào đúng về Big O?',
+      correct: 'Nó nói số bước tăng thế nào khi dữ liệu tăng',
+      wrong: ['O(n) nghĩa là chạy mất n mili-giây', 'Viết bằng <code>map</code> thì luôn nhanh hơn vòng <code>for</code>', 'Code O(1) luôn nhanh hơn code O(n) với mọi n'],
+      explain: 'Big O bỏ hằng số và không đo thời gian. Với n nhỏ, một hàm O(n) có hằng số nhỏ có thể nhanh hơn hàm O(1) có hằng số lớn.',
+    },
+    {
+      q: 'Sửa <code>hocSinh.filter((hs) =&gt; !daDong.includes(hs.id))</code> (daDong là mảng) để hết O(n × m) thế nào?',
+      correct: 'Dựng <code>Set</code> từ <code>daDong</code> trước, rồi dùng <code>has</code>',
+      wrong: ['Đổi <code>filter</code> thành vòng <code>for</code> thường', 'Sắp xếp <code>hocSinh</code> trước khi lọc', 'Đổi <code>includes</code> thành <code>indexOf</code>'],
+      explain: 'Dựng Set là O(m) một lần, mỗi <code>has</code> là O(1), tổng còn O(n + m). Đổi cú pháp vòng lặp hay <code>indexOf</code> không đổi độ phức tạp.',
+    },
+    {
+      q: 'Tra một dòng theo cột có chỉ mục (index) trong PostgreSQL có độ phức tạp cỡ nào?',
+      correct: 'O(log n)',
+      wrong: ['O(n)', 'O(n²)', 'O(n log n)'],
+      explain: 'Chỉ mục B-tree mỗi bước bỏ được phần lớn số dòng còn lại. Không có chỉ mục thì database đọc từng dòng: O(n).',
+    },
+  ],
+  'de-quy-cay': [
+    {
+      q: 'Một hàm đệ quy đúng cần những gì?',
+      correct: 'Điều kiện dừng, và mỗi lần gọi tiến gần nó hơn',
+      wrong: ['Một vòng lặp <code>while</code> bên trong để lặp lại thay cho việc gọi', 'Kiểu trả về phải là <code>void</code> để không tràn bộ nhớ', 'Một biến toàn cục để đếm và giới hạn số lần gọi'],
+      explain: 'Thiếu điều kiện dừng, hoặc gọi lại mà không nhỏ đi, thì hàm gọi mãi tới khi tràn stack.',
+    },
+    {
+      q: 'Hàm đệ quy thiếu điều kiện dừng trong Node sẽ thế nào?',
+      correct: 'Ném <code>RangeError: Maximum call stack size exceeded</code>',
+      wrong: ['Chạy mãi không dừng, process treo tới khi bị tắt tay', 'Trả <code>undefined</code> sau khi gọi khoảng một nghìn lần', 'tsc báo lỗi đệ quy vô hạn trước khi cho chạy'],
+      explain: 'Mỗi lần gọi đặt thêm một tầng lên call stack. Quá giới hạn thì engine dừng bằng RangeError. tsc không phát hiện được lỗi này.',
+    },
+    {
+      q: 'Trong <code>tongHocPhi</code>, nút lá là nút thế nào?',
+      correct: 'Nút không có <code>con</code>',
+      wrong: ['Nút ở tầng đầu tiên của cây', 'Nút có <code>hocPhi</code> lớn nhất', 'Nút có đúng một nút con'],
+      explain: 'Lá là nút không có con: ở đây là các lớp. Hàm trả <code>hocPhi</code> ngay ở lá, đó là điều kiện dừng.',
+    },
+    {
+      q: 'Vì sao đệ quy hợp với cây hơn vòng <code>for</code> lồng nhau?',
+      correct: 'Không cần biết trước cây sâu bao nhiêu tầng',
+      wrong: ['Đệ quy luôn chạy nhanh hơn vòng lặp', 'Vòng <code>for</code> không đọc được object lồng nhau', 'TypeScript chỉ cho dùng đệ quy với kiểu tự tham chiếu'],
+      explain: 'Mỗi tầng cần một vòng for lồng thêm. Hàm đệ quy xử lý một nút và giao các con cho chính nó, nên tự đi đủ mọi độ sâu.',
+    },
+    {
+      q: 'Viết lại hàm đệ quy bằng vòng lặp, mảng <code>canXet</code> đóng vai trò gì?',
+      correct: 'Thay call stack, giữ các nút còn chờ xử lý',
+      wrong: ['Lưu kết quả của từng nút để khỏi tính lại', 'Giữ các nút đã xử lý xong để in ra', 'Sắp xếp các nút theo độ sâu'],
+      explain: 'Thay vì engine giữ các lần gọi đang chờ, bạn tự giữ các nút cần xét trong một mảng. Cách này không bị giới hạn độ sâu của call stack.',
+    },
+    {
+      q: 'Một nút có <code>con: []</code>. <code>tongHocPhi</code> (lá khi không có <code>con</code>, còn lại reduce khởi đầu 0) trả gì?',
+      correct: '<code>0</code>',
+      wrong: ['<code>hocPhi</code> của nút đó', '<code>undefined</code>', 'Ném lỗi vì reduce trên mảng rỗng'],
+      explain: 'Mảng rỗng là truthy nên không vào điều kiện dừng. <code>reduce</code> trên mảng rỗng có giá trị khởi đầu 0 trả 0, không lỗi.',
+    },
+  ],
+};
