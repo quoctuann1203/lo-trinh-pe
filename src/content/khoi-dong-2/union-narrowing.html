@@ -1,0 +1,125 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Union</strong> <code>A | B</code> nói giá trị là A hoặc B. Trước khi dùng phần chỉ A mới có, bạn kiểm xem nó có đúng là A không, và TypeScript <strong>thu hẹp</strong> (narrowing) kiểu trong nhánh đó. <strong>Discriminated union</strong> là union mà mọi trường hợp có chung một trường, như <code>loai</code>, để phân biệt.</p>
+<p>Hình dung hộp thư của trường: thư có thể là phiếu thu, đơn xin nghỉ, hoặc giấy mời họp. Trên phong bì nào cũng ghi loại thư. Cô văn thư đọc dòng đó trước, rồi mới biết bên trong có ô "số tiền" hay ô "ngày nghỉ".</p>
+</div>
+
+<h2>Vì sao cần union</h2>
+<p>Một hoá đơn có ba tình trạng, và mỗi tình trạng có dữ liệu riêng: chưa đóng thì có hạn đóng; đã đóng thì có thời điểm và số tiền; miễn giảm thì có lý do. Gom tất cả vào một object với mọi trường tuỳ chọn thì kiểu cho phép cả những tổ hợp vô nghĩa:</p>
+<pre><code>type HoaDonLoi = {
+  trangThai: string;
+  hanDong?: string;
+  daDongLuc?: string;
+  lyDo?: string;
+};
+// Hợp lệ với kiểu trên, nhưng vô nghĩa:
+const x: HoaDonLoi = { trangThai: 'da-dong', lyDo: 'con giáo viên' };</code></pre>
+<p>Discriminated union làm cho trạng thái vô nghĩa <strong>không viết ra được</strong>. Và khi thêm một trạng thái mới, TypeScript chỉ ra mọi chỗ chưa xử lý nó.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Union</dt><dd><code>A | B</code>: giá trị thuộc một trong các kiểu. <code>string | null</code> là chuỗi hoặc null.</dd>
+<dt>Narrowing</dt><dd>TypeScript thu hẹp kiểu sau một phép kiểm: trong <code>if (typeof x === 'string')</code>, x là string.</dd>
+<dt>Type guard</dt><dd>Biểu thức kiểm mà TypeScript hiểu được: <code>typeof</code>, <code>===</code>, <code>in</code>, <code>Array.isArray</code>, <code>instanceof</code>.</dd>
+<dt>Discriminated union</dt><dd>Union các object có chung một trường literal (trường phân biệt), như <code>loai: 'da-dong'</code>.</dd>
+<dt><code>unknown</code></dt><dd>"Chưa biết là gì". Nhận mọi giá trị, nhưng không cho dùng tới khi bạn kiểm và thu hẹp.</dd>
+<dt><code>any</code></dt><dd>Tắt kiểm tra. Nhận mọi giá trị và cho làm mọi thứ, kể cả thứ sẽ lỗi lúc chạy.</dd>
+<dt><code>never</code></dt><dd>Kiểu không có giá trị nào. Một biến có kiểu never nghĩa là nhánh đó không thể xảy ra.</dd>
+</dl>
+
+<h2>Narrowing hoạt động thế nào</h2>
+<ol class="steps">
+<li><strong>Bắt đầu</strong> với kiểu union đầy đủ: <code>tt: TrangThai</code> là một trong ba trường hợp.</li>
+<li><strong>Gặp phép kiểm</strong> như <code>tt.loai === 'da-dong'</code> hay <code>case 'da-dong':</code>, TypeScript bỏ khỏi tập những trường hợp không thoả.</li>
+<li><strong>Trong nhánh đó</strong>, chỉ còn trường hợp <code>da-dong</code>, nên đọc <code>tt.soTien</code> là hợp lệ.</li>
+<li><strong>Sau mỗi nhánh đã return</strong>, trường hợp đó bị loại khỏi phần code phía sau.</li>
+<li><strong>Loại hết mọi trường hợp</strong> thì kiểu còn lại là <code>never</code>. Truyền nó cho một hàm nhận <code>never</code> là cách bắt TypeScript kiểm bạn đã xử lý đủ.</li>
+</ol>
+
+<h2><code>unknown</code> thay cho <code>any</code></h2>
+<pre><code>function f(x: string | null) { return x.length; }  // lỗi: x có thể là null
+function g(x: unknown)       { return x.length; }  // lỗi: x là unknown, kiểm trước đã
+function h(x: any)           { return x.length; }  // không lỗi, và nổ lúc chạy nếu x là số</code></pre>
+<p>Dữ liệu chưa rõ hình dạng (body của request, kết quả <code>JSON.parse</code>) nên coi là <code>unknown</code>: TypeScript buộc bạn kiểm trước khi dùng. <code>any</code> thì im lặng cho qua mọi thứ.</p>
+
+<h2>Làm thử: trạng thái hoá đơn</h2>
+<p>Tạo <code>union.ts</code>, đoán từng dòng in ra, rồi chạy <code>node union.ts</code> và <code>npx tsc</code>.</p>
+<pre><code>type TrangThai =
+  | { loai: 'chua-dong'; hanDong: string }
+  | { loai: 'da-dong'; luc: string; soTien: number }
+  | { loai: 'mien-giam'; lyDo: string };
+
+function khongTheXayRa(x: never): never {
+  throw new Error(`Trạng thái lạ: ${JSON.stringify(x)}`);
+}
+
+function moTa(tt: TrangThai): string {
+  switch (tt.loai) {
+    case 'chua-dong':
+      return `Chưa đóng, hạn ${tt.hanDong}`;
+    case 'da-dong':
+      return `Đã đóng ${tt.soTien.toLocaleString('vi-VN')}đ`;
+    case 'mien-giam':
+      return `Miễn giảm: ${tt.lyDo}`;
+    default:
+      return khongTheXayRa(tt);
+  }
+}
+
+function docSoBuoi(x: unknown): number {
+  if (typeof x === 'number') return x;
+  if (typeof x === 'string' &amp;&amp; x.trim() !== '') return Number(x);
+  return 0;
+}
+
+console.log(moTa({ loai: 'chua-dong', hanDong: '2026-12-10' }));
+console.log(moTa({ loai: 'da-dong', luc: '2026-12-05', soTien: 800000 }));
+console.log(moTa({ loai: 'mien-giam', lyDo: 'con giáo viên' }));
+console.log(docSoBuoi(8), docSoBuoi('8'), docSoBuoi(''), docSoBuoi(null));
+try {
+  moTa(JSON.parse('{"loai":"hoan-tien"}'));
+} catch (e) {
+  console.log((e as Error).message);
+}</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>Chưa đóng, hạn 2026-12-10
+Đã đóng 800.000đ
+Miễn giảm: con giáo viên
+8 8 0 0
+Trạng thái lạ: {"loai":"hoan-tien"}</code></pre>
+<p><code>npx tsc</code> không báo lỗi. Dòng cuối cho thấy nhánh <code>default</code> vẫn có ích lúc chạy: dữ liệu từ ngoài (ở đây là <code>JSON.parse</code> trả <code>any</code>) có thể mang một trạng thái mà kiểu không biết, và hàm ném lỗi rõ ràng thay vì trả <code>undefined</code>.</p>
+<p>Giờ thêm trường hợp <code>| { loai: 'hoan-tien'; soTien: number }</code> vào <code>TrangThai</code> rồi chạy lại <code>npx tsc</code>. Nó báo <code>TS2345</code> ngay ở dòng <code>khongTheXayRa(tt)</code>: kiểu <code>{ loai: "hoan-tien"; ... }</code> không gán được cho <code>never</code>. Đó là TypeScript nói "còn một trường hợp chưa xử lý".</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>Mọi thứ có "trạng thái" trong hocphi nên là discriminated union: hoá đơn, kết quả gửi email nhắc phí, kết quả đối soát chuyển khoản. Ở tuần 4 bạn sẽ lưu trạng thái vào cột <code>trang_thai</code> có ràng buộc <code>CHECK</code> trong PostgreSQL; kiểu TypeScript và ràng buộc database là hai lớp bảo vệ cho cùng một quy tắc.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Dữ liệu chưa rõ kiểu thì khai báo <code>any</code> cho nhanh."</span><span class="fix">Dùng unknown. any tắt kiểm tra và lây sang mọi thứ dùng nó.</span></p>
+<p><span class="wrong">"Đã có switch đủ case thì không cần nhánh default."</span><span class="fix">Nhánh default với never vừa bắt TypeScript kiểm đủ case, vừa ném lỗi rõ khi dữ liệu lạ đến lúc chạy.</span></p>
+<p><span class="wrong">"Một object với nhiều trường tuỳ chọn cũng mô tả được trạng thái."</span><span class="fix">Nó cho phép cả những tổ hợp vô nghĩa. Discriminated union chỉ cho phép tổ hợp hợp lệ.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Trong <code>case 'mien-giam':</code>, đọc <code>tt.soTien</code> được không?</summary><div><p>Không. Trong nhánh đó TypeScript đã thu hẹp <code>tt</code> về <code>{ loai: 'mien-giam'; lyDo: string }</code>, không có <code>soTien</code>.</p></div></details>
+<details><summary><code>unknown</code> và <code>any</code> giống và khác nhau ở đâu?</summary><div><p>Cả hai nhận mọi giá trị. <code>any</code> cho làm mọi thứ với giá trị mà không kiểm. <code>unknown</code> không cho làm gì tới khi bạn kiểm và thu hẹp nó.</p></div></details>
+<details><summary>Vì sao <code>khongTheXayRa</code> nhận tham số kiểu <code>never</code>?</summary><div><p>Chỉ khi mọi trường hợp đã bị loại thì giá trị còn lại mới có kiểu never và gọi được hàm này. Thiếu một case thì kiểu còn lại không phải never, và tsc báo lỗi ở đó.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Discriminated union là gì, dùng khi nào?</summary><div><p>Union các kiểu object có chung một trường literal để phân biệt, như <code>loai</code> hay <code>status</code>. Dùng cho dữ liệu có nhiều trạng thái mà mỗi trạng thái có trường riêng. Nó loại bỏ tổ hợp vô nghĩa, và kết hợp với switch có nhánh never thì trình biên dịch kiểm bạn đã xử lý đủ trạng thái.</p></div></details>
+<details><summary><code>any</code>, <code>unknown</code>, <code>never</code> khác nhau thế nào?</summary><div><p><code>any</code> tắt kiểm tra. <code>unknown</code> là mọi giá trị nhưng phải kiểm trước khi dùng. <code>never</code> là không có giá trị nào: kiểu của nhánh không thể xảy ra, hay của hàm không bao giờ trả về.</p></div></details>
+<details><summary>Type narrowing là gì? Kể vài cách thu hẹp kiểu.</summary><div><p>Là việc TypeScript tính lại kiểu hẹp hơn sau một phép kiểm. Các cách: <code>typeof</code>, so sánh <code>===</code> với literal, toán tử <code>in</code>, <code>Array.isArray</code>, <code>instanceof</code>, kiểm truthy, và hàm type guard tự viết trả <code>x is T</code>.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Union là "một trong các kiểu"; kiểm trước rồi TypeScript thu hẹp kiểu trong nhánh đó.</li>
+<li>Trạng thái có dữ liệu riêng thì dùng discriminated union, kèm switch có nhánh <code>never</code>.</li>
+<li>Dữ liệu chưa rõ hình dạng là <code>unknown</code>, không phải <code>any</code>.</li>
+</ol>
+</div>

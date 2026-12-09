@@ -1,0 +1,134 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Module</strong> là một file có scope riêng: biến và hàm trong file không lọt ra ngoài, trừ những gì được <code>export</code>. File khác lấy chúng bằng <code>import</code>. Node nạp mỗi module <strong>đúng một lần</strong>, và chọn giữa hai hệ module (ES module và CommonJS) theo đuôi file cùng trường <code>"type"</code> trong <code>package.json</code>.</p>
+<p>Hình dung mỗi phòng ban trong trường có tủ riêng. Phòng kế toán chỉ đưa ra ngoài những mẫu biểu họ chọn công bố; phòng khác muốn dùng phải xin đúng tên mẫu đó. Và cả trường dùng chung một bản mẫu, không ai photo riêng.</p>
+</div>
+
+<h2>Vì sao cần module</h2>
+<p>Một file 2.000 dòng chứa cả kiểu dữ liệu, hàm tính tiền, route API và code đọc CSV thì không ai đọc nổi, và mọi biến đều có thể đụng nhau. Chia thành module cho bạn ba thứ: mỗi file một việc, ranh giới rõ ràng (chỉ dùng được thứ đã export), và nhìn dòng <code>import</code> là biết file này phụ thuộc vào đâu.</p>
+<p>Cái khó là Node có <strong>hai</strong> hệ module vì lý do lịch sử, và lỗi hay gặp nhất khi bắt đầu một project Node là trộn lẫn chúng.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>ES module (ESM)</dt><dd>Hệ module chuẩn của JavaScript: <code>import</code>, <code>export</code>. Dùng được cả ở trình duyệt lẫn Node.</dd>
+<dt>CommonJS (CJS)</dt><dd>Hệ module cũ của Node: <code>require()</code>, <code>module.exports</code>. Vẫn còn rất nhiều trong thư viện cũ.</dd>
+<dt>Named export</dt><dd><code>export function tong()</code>. Import đúng tên: <code>import { tong } from './tinh.ts'</code>.</dd>
+<dt>Default export</dt><dd><code>export default ...</code>. Import đặt tên tuỳ ý: <code>import dinhDang from './tinh.ts'</code>. Mỗi file tối đa một.</dd>
+<dt><code>import type</code></dt><dd>Import chỉ để dùng làm kiểu, bị xoá hoàn toàn khi chạy.</dd>
+<dt>Live binding</dt><dd>Biến import trong ESM là một "cửa sổ" nhìn vào biến của module kia: module kia đổi giá trị thì bên import thấy giá trị mới.</dd>
+<dt><code>import.meta</code></dt><dd>Thông tin về module hiện tại trong ESM: <code>import.meta.filename</code>, <code>import.meta.dirname</code> thay cho <code>__filename</code>, <code>__dirname</code> của CommonJS.</dd>
+</dl>
+
+<h2>Node nạp một ES module thế nào</h2>
+<ol class="steps">
+<li><strong>Chọn hệ module</strong>: <code>.mjs</code>/<code>.mts</code> luôn là ESM, <code>.cjs</code>/<code>.cts</code> luôn là CommonJS; <code>.js</code>/<code>.ts</code> thì theo <code>"type"</code> trong <code>package.json</code> gần nhất (<code>"module"</code> là ESM).</li>
+<li><strong>Đọc mọi dòng <code>import</code> trước</strong>, tìm file tương ứng, rồi làm tiếp với các file đó. Đường dẫn tương đối phải có đuôi file đầy đủ: <code>'./tinh.ts'</code>, không phải <code>'./tinh'</code>.</li>
+<li><strong>Chạy các module từ dưới lên</strong>: module không import gì chạy trước, <code>main.ts</code> chạy sau cùng. Vì vậy code ở đầu file được import chạy trước code của file import nó.</li>
+<li><strong>Mỗi module chỉ chạy một lần</strong>. Lần import thứ hai, từ file nào cũng vậy, nhận lại đúng module đã nạp.</li>
+<li><strong>Kết nối tên</strong>: mỗi tên được import trỏ vào biến gốc của module kia (live binding), chỉ đọc được, không gán lại được.</li>
+</ol>
+
+<h2>ESM và CommonJS cạnh nhau</h2>
+<div class="tbl"><table>
+<thead><tr><th></th><th>ES module</th><th>CommonJS</th></tr></thead>
+<tbody>
+<tr><td>Cú pháp</td><td><code>import { x } from './a.ts'</code></td><td><code>const { x } = require('./a')</code></td></tr>
+<tr><td>Khi nào nạp</td><td>Phân tích trước khi chạy</td><td>Lúc dòng <code>require</code> chạy tới</td></tr>
+<tr><td><code>await</code> ở cấp ngoài cùng</td><td>Được</td><td>Không</td></tr>
+<tr><td>Đường dẫn file</td><td><code>import.meta.dirname</code></td><td><code>__dirname</code></td></tr>
+<tr><td>Giá trị import</td><td>Live binding, chỉ đọc</td><td>Bản chép giá trị lúc <code>require</code></td></tr>
+<tr><td>Dùng hệ kia</td><td><code>import</code> được file CJS</td><td><code>require</code> được ESM không có top-level await, từ Node 22.12</td></tr>
+</tbody>
+</table></div>
+<p>Code mới trong lộ trình dùng ESM: <code>"type": "module"</code> trong <code>package.json</code>, <code>import</code>/<code>export</code> ở mọi nơi.</p>
+
+<h2>Làm thử: bốn file, một lần nạp</h2>
+<p>Trong thư mục <code>k2</code> (đã có <code>"type": "module"</code> và <code>tsconfig.json</code> của bài 1), tạo bốn file. Đoán thứ tự các dòng in ra trước khi chạy <code>node main.ts</code>.</p>
+<pre><code>// kieu.ts
+export type HoaDon = { id: number; soTien: number };
+
+// dem.ts
+console.log('nạp dem.ts');
+export let soLanGoi = 0;
+export function tang() {
+  soLanGoi++;
+}
+
+// tinh.ts
+import type { HoaDon } from './kieu.ts';
+import { tang } from './dem.ts';
+
+export function tong(ds: HoaDon[]): number {
+  tang();
+  return ds.reduce((s, h) =&gt; s + h.soTien, 0);
+}
+
+export default function dinhDang(n: number): string {
+  return n.toLocaleString('vi-VN') + 'đ';
+}
+
+// main.ts
+import dinhDang, { tong } from './tinh.ts';
+import { soLanGoi, tang } from './dem.ts';
+import * as dem from './dem.ts';
+
+console.log('bắt đầu main.ts');
+const ds = [{ id: 1, soTien: 800000 }, { id: 2, soTien: 600000 }];
+console.log(dinhDang(tong(ds)));
+tang();
+console.log(soLanGoi, dem.soLanGoi);
+console.log(typeof import.meta.dirname, import.meta.filename.endsWith('main.ts'));</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>nạp dem.ts
+bắt đầu main.ts
+1.400.000đ
+2 2
+string true</code></pre>
+<p>Ba điều để ý. "nạp dem.ts" in <strong>một lần</strong>, dù <code>dem.ts</code> được import ở cả <code>tinh.ts</code> lẫn <code>main.ts</code> (hai lần trong main). Nó in <strong>trước</strong> "bắt đầu main.ts", vì module được import chạy trước. Và <code>soLanGoi</code> trong main là 2: <code>tang()</code> được gọi một lần trong <code>tong</code>, một lần trong main, và main nhìn thấy giá trị mới nhất qua live binding.</p>
+<p>Giờ thử ba lỗi hay gặp, mỗi lần một dòng, chạy cả <code>node</code> lẫn <code>npx tsc</code>:</p>
+<ul>
+<li><code>import { HoaDon } from './kieu.ts'</code> (thiếu <code>type</code>): tsc báo <code>TS1484</code>; node báo <code>SyntaxError: ... does not provide an export named 'HoaDon'</code>, vì lúc chạy kiểu không tồn tại.</li>
+<li><code>import { tong } from './tinh'</code> (thiếu đuôi): node báo <code>ERR_MODULE_NOT_FOUND</code>.</li>
+<li><code>soLanGoi = 5</code> trong main: tsc báo <code>TS2632</code>; node báo <code>TypeError: Assignment to constant variable.</code></li>
+</ul>
+
+<h2>Dùng trong hocphi</h2>
+<p>Cấu trúc thư mục từ tuần 1 trở đi đi theo đúng ranh giới module:</p>
+<pre><code>src/
+  kieu.ts          ← chỉ có type, import bằng import type
+  hoc-phi.ts       ← hàm thuần: tính tiền, nhóm, giảm giá
+  db.ts            ← một pool kết nối, dùng chung nhờ module chỉ nạp một lần
+  routes/hoa-don.ts
+  server.ts        ← điểm vào: import mọi thứ, mở cổng</code></pre>
+<p>"Module chỉ nạp một lần" là lý do <code>db.ts</code> ở tuần 5 tạo một <code>Pool</code> ở cấp ngoài cùng và mọi route import cùng pool đó, thay vì mỗi request mở một kết nối mới.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Import một file hai lần thì code trong file chạy hai lần."</span><span class="fix">Mỗi module chỉ chạy một lần mỗi process. Lần import sau dùng lại module đã nạp.</span></p>
+<p><span class="wrong">"Trong ESM được bỏ đuôi file như require."</span><span class="fix">Node bắt buộc đường dẫn tương đối có đuôi đầy đủ trong ESM: ./tinh.ts.</span></p>
+<p><span class="wrong">"Import một biến là nhận bản sao giá trị của nó."</span><span class="fix">Trong ESM là live binding: thấy giá trị mới khi module gốc đổi, và không gán lại được từ bên import.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>package.json</code> có <code>"type": "module"</code>. File <code>cu.cjs</code> trong project là ESM hay CommonJS?</summary><div><p>CommonJS. Đuôi <code>.cjs</code> luôn là CommonJS, bất kể <code>"type"</code>. <code>"type"</code> chỉ quyết định cho <code>.js</code> và <code>.ts</code>.</p></div></details>
+<details><summary>Vì sao kiểu phải import bằng <code>import type</code>?</summary><div><p>Kiểu bị xoá khi chạy, nên module kia không có export nào tên đó lúc chạy. <code>import type</code> cho Node biết xoá luôn dòng import, thay vì đi tìm một export không tồn tại.</p></div></details>
+<details><summary>Trong ESM, thay <code>__dirname</code> bằng gì?</summary><div><p><code>import.meta.dirname</code> (có từ Node 20.11). Đường dẫn file là <code>import.meta.filename</code>.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>CommonJS và ES module khác nhau thế nào?</summary><div><p>CJS dùng <code>require</code> và <code>module.exports</code>, nạp đồng bộ lúc dòng require chạy, giá trị import là bản chép. ESM dùng <code>import</code>/<code>export</code>, được phân tích trước khi chạy, hỗ trợ top-level await, và import là live binding chỉ đọc. ESM là chuẩn của ngôn ngữ, chạy cả ở trình duyệt.</p></div></details>
+<details><summary>Node quyết định một file là ESM hay CJS thế nào?</summary><div><p>Theo đuôi: <code>.mjs</code>/<code>.mts</code> là ESM, <code>.cjs</code>/<code>.cts</code> là CJS. Với <code>.js</code>/<code>.ts</code> thì theo trường <code>"type"</code> của <code>package.json</code> gần nhất. Không có trường đó thì coi là CommonJS, nhưng các bản Node mới thấy cú pháp <code>import</code>/<code>export</code> sẽ chạy lại file dưới dạng ESM và in cảnh báo; khai báo <code>"type"</code> rõ ràng để khỏi phải đoán.</p></div></details>
+<details><summary>Một module được import ở mười file. Code ở cấp ngoài cùng của nó chạy mấy lần?</summary><div><p>Một lần. Node lưu module đã nạp và trả lại cho mọi lần import sau. Vì vậy module dùng được làm nơi giữ tài nguyên dùng chung, như một pool kết nối database.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Mỗi file là một module có scope riêng; chỉ thứ được export mới dùng được ở file khác.</li>
+<li>Module chạy đúng một lần, trước file import nó; import trong ESM là live binding chỉ đọc.</li>
+<li>Dùng ESM với <code>"type": "module"</code>, đường dẫn có đuôi đầy đủ, kiểu thì <code>import type</code>.</li>
+</ol>
+</div>
