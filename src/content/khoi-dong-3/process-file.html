@@ -1,0 +1,91 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Process</strong> là một chương trình đang chạy: hệ điều hành cấp cho nó bộ nhớ riêng, một mã số (PID), các tham số dòng lệnh, biến môi trường, và một <strong>thư mục hiện tại</strong> (cwd). Mọi đường dẫn tương đối mà process dùng đều được tính từ cwd, không phải từ chỗ đặt file code.</p>
+<p>Hình dung nhân viên được giao một tờ giấy ghi "lấy hồ sơ ở ngăn thứ hai". Ngăn thứ hai của tủ nào? Của cái tủ anh ta đang đứng cạnh. Đứng ở phòng khác thì lấy nhầm, hoặc không thấy gì. Đường dẫn tương đối là tờ giấy đó; cwd là chỗ anh ta đang đứng.</p>
+</div>
+
+<h2>Vì sao phải hiểu process và đường dẫn</h2>
+<p>Lỗi kinh điển của script Node: chạy trên máy mình thì được, cho vào cron, Docker hay CI thì báo không thấy file.</p>
+<pre><code>// scripts/nhap-hoc-sinh.mjs
+const csv = readFileSync('ds.csv', 'utf8');   // ENOENT: no such file or directory</code></pre>
+<p>Code không đổi; chỉ chỗ bạn đứng khi gõ lệnh là khác. Ở tuần 6 bạn sẽ viết công cụ dòng lệnh đọc CSV học phí, và ở giai đoạn DevOps server chạy dưới systemd với một cwd do người khác đặt. Hiểu process là hiểu chương trình của bạn thấy thế giới từ đâu.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Process</dt><dd>Một lần chạy của một chương trình. Chạy <code>node a.mjs</code> hai lần là hai process, không chung bộ nhớ.</dd>
+<dt>PID</dt><dd>Mã số hệ điều hành gán cho process. Dùng để xem hoặc dừng nó: <code>kill 12345</code>.</dd>
+<dt>cwd (current working directory)</dt><dd>Thư mục hiện tại của process, thừa hưởng từ shell lúc khởi chạy. Node đọc bằng <code>process.cwd()</code>.</dd>
+<dt>Đường dẫn tuyệt đối</dt><dd>Bắt đầu từ gốc hệ thống file: <code>/Users/lan/k3/ds.csv</code>. Không phụ thuộc cwd.</dd>
+<dt>Đường dẫn tương đối</dt><dd>Tính từ cwd: <code>ds.csv</code>, <code>./data/ds.csv</code>, <code>../ds.csv</code>.</dd>
+<dt>Tham số dòng lệnh (argv)</dt><dd>Các chữ gõ sau tên lệnh. Node để trong <code>process.argv</code>; phần tử 0 và 1 là đường dẫn của node và của file.</dd>
+<dt>Mã thoát (exit code)</dt><dd>Con số process trả lại khi kết thúc: 0 là thành công, khác 0 là lỗi. Shell đọc bằng <code>$?</code>.</dd>
+</dl>
+
+<h2>Một process được tạo và chạy thế nào</h2>
+<ol class="steps">
+<li><strong>Bạn gõ</strong> <code>node scripts/vi-tri.mjs 9A</code> trong terminal đang đứng ở thư mục <code>k3</code>.</li>
+<li><strong>Shell tạo process mới</strong> cho chương trình <code>node</code>, truyền cho nó tham số, bản sao biến môi trường, và cwd là <code>k3</code>.</li>
+<li><strong>Node đọc file</strong> theo đường dẫn <code>scripts/vi-tri.mjs</code>, tính từ cwd. File code nằm ở <code>k3/scripts</code>, nhưng cwd vẫn là <code>k3</code>.</li>
+<li><strong>Code chạy</strong>. Mọi <code>readFileSync('ds.csv')</code> tìm <code>k3/ds.csv</code>, vì tính từ cwd.</li>
+<li><strong>Process kết thúc</strong>, trả mã thoát cho shell. Bộ nhớ của nó được thu hồi; không còn gì sống sót ngoài những gì đã ghi ra file hay database.</li>
+</ol>
+<p>Muốn đường dẫn tính từ chỗ đặt file code thì ghép với <code>import.meta.dirname</code> (thư mục chứa file đang chạy, có từ Node 20.11): <code>path.join(import.meta.dirname, 'ds.csv')</code>.</p>
+
+<h2>Làm thử: cùng một file, hai chỗ đứng</h2>
+<p>Tạo thư mục <code>k3/scripts</code>, trong đó có <code>ds.csv</code> (nội dung gì cũng được) và <code>vi-tri.mjs</code>:</p>
+<pre><code>import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+console.log('cwd:', path.basename(process.cwd()));
+console.log('file nằm ở:', path.basename(import.meta.dirname));
+console.log('ds.csv theo cwd:', existsSync('ds.csv'));
+console.log('ds.csv cạnh file:', existsSync(path.join(import.meta.dirname, 'ds.csv')));
+console.log('tham số:', process.argv.slice(2));
+console.log('pid là số:', Number.isInteger(process.pid));</code></pre>
+<p><strong>Kết quả mong đợi</strong>, khi đứng ở <code>k3</code> và chạy <code>node scripts/vi-tri.mjs 9A --gui-email</code>:</p>
+<pre><code>cwd: k3
+file nằm ở: scripts
+ds.csv theo cwd: false
+ds.csv cạnh file: true
+tham số: [ '9A', '--gui-email' ]
+pid là số: true</code></pre>
+<p>Giờ <code>cd scripts</code> rồi chạy <code>node vi-tri.mjs</code>: dòng 1 thành <code>cwd: scripts</code>, dòng 3 thành <code>true</code>, và tham số là <code>[]</code>. Dòng 4 thì đúng ở cả hai chỗ đứng: đó là cách viết bạn nên dùng.</p>
+<p>Cuối cùng, xem mã thoát: <code>node -e "process.exitCode = 3"; echo $?</code> in <code>3</code>. CI và các script khác dựa vào con số này để biết bạn thành công hay thất bại.</p>
+
+<h2>Dùng trong hocphi</h2>
+<ul>
+<li>Script và server đọc file cấu hình, file mẫu, file dữ liệu bằng <code>path.join(import.meta.dirname, ...)</code>, không bằng đường dẫn tương đối trần.</li>
+<li>Công cụ dòng lệnh ở tuần 6 đọc tham số từ <code>process.argv</code> và thoát với mã khác 0 khi lỗi, để script gọi nó biết mà dừng.</li>
+<li>Server là một process sống lâu. Biến trong bộ nhớ mất khi process khởi động lại; dữ liệu cần giữ phải ở database (tuần 3) hay file.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"<code>readFileSync('ds.csv')</code> đọc file nằm cạnh file code."</span><span class="fix">Đọc theo cwd của process, tức chỗ bạn đứng khi gõ lệnh. Dùng path.join(import.meta.dirname, 'ds.csv').</span></p>
+<p><span class="wrong">"Hai lần chạy cùng một script dùng chung biến."</span><span class="fix">Mỗi lần chạy là một process riêng, bộ nhớ riêng. Muốn chia sẻ thì qua file, database hay mạng.</span></p>
+<p><span class="wrong">"Script in lỗi ra là đủ để báo thất bại."</span><span class="fix">Phải thoát với mã khác 0. Không thì CI và script gọi nó coi là thành công.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Đứng ở <code>/home/lan</code>, chạy <code>node k3/a.mjs</code>. Trong <code>a.mjs</code>, <code>process.cwd()</code> là gì?</summary><div><p><code>/home/lan</code>. cwd là thư mục của shell lúc khởi chạy, không phải thư mục chứa file. Thư mục chứa file là <code>import.meta.dirname</code>, ở đây là <code>/home/lan/k3</code>.</p></div></details>
+<details><summary><code>process.argv</code> của lệnh <code>node a.mjs 9A</code> có mấy phần tử?</summary><div><p>Ba: đường dẫn tới chương trình node, đường dẫn tới <code>a.mjs</code>, và <code>'9A'</code>. Vì vậy tham số của bạn bắt đầu từ <code>process.argv.slice(2)</code>.</p></div></details>
+<details><summary>Mã thoát 0 và 1 nghĩa là gì?</summary><div><p>0 là thành công. Khác 0 là có lỗi; con số cụ thể do chương trình tự quy ước. Node thoát với mã 1 khi có lỗi không ai bắt.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Process khác thread thế nào?</summary><div><p>Process có không gian bộ nhớ riêng, cách ly với process khác. Thread là các luồng chạy bên trong một process, dùng chung bộ nhớ của nó. Code JavaScript của Node chạy trên một thread chính; muốn tận dụng nhiều nhân CPU thì chạy nhiều process, hoặc dùng worker thread.</p></div></details>
+<details><summary>Script chạy được trên máy bạn nhưng báo ENOENT trong Docker. Bạn nghi gì đầu tiên?</summary><div><p>Đường dẫn tương đối được tính theo cwd, mà cwd trong container khác chỗ bạn hay đứng. Sửa bằng cách ghép đường dẫn với thư mục của file (<code>import.meta.dirname</code>) hoặc đặt <code>WORKDIR</code> rõ ràng.</p></div></details>
+<details><summary>Vì sao script dòng lệnh nên thoát với mã khác 0 khi lỗi?</summary><div><p>Shell, CI và các script khác chỉ nhìn mã thoát để biết thành công hay thất bại. Script in lỗi mà vẫn thoát 0 thì pipeline chạy tiếp như không có gì, và lỗi bị phát hiện muộn.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Process là một lần chạy chương trình: bộ nhớ riêng, PID, argv, biến môi trường, cwd.</li>
+<li>Đường dẫn tương đối tính từ cwd; muốn tính từ chỗ đặt code thì ghép với <code>import.meta.dirname</code>.</li>
+<li>Thoát với mã 0 khi thành công, khác 0 khi lỗi; shell đọc nó bằng <code>$?</code>.</li>
+</ol>
+</div>

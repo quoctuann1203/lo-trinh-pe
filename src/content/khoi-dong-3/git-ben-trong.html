@@ -1,0 +1,89 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Git là một kho lưu <strong>ảnh chụp</strong>: mỗi commit ghi lại toàn bộ thư mục tại một thời điểm, kèm con trỏ về commit trước. Mọi thứ trong kho được đặt tên bằng <strong>hash</strong> tính từ chính nội dung của nó. Còn <strong>nhánh</strong> chỉ là một file nhỏ chứa hash của một commit.</p>
+<p>Hình dung album ảnh lớp qua từng năm. Mỗi tấm chụp cả lớp, không phải "năm nay thêm em Bình". Mỗi tấm ghi ở mặt sau "tiếp theo tấm số 41". Nhánh là một miếng giấy nhớ dán vào tấm mới nhất của một album; tạo nhánh mới là dán thêm một miếng giấy nhớ, không phải chụp lại.</p>
+</div>
+
+<h2>Vì sao nên hiểu Git từ bên trong</h2>
+<p>Học Git bằng cách thuộc lệnh thì gặp tình huống lạ là sợ: "detached HEAD", "your branch has diverged", một commit "mất tích" sau khi reset. Hiểu ba ý (ảnh chụp, hash, con trỏ) thì những thông báo đó đọc được: HEAD đang trỏ thẳng vào một commit thay vì vào nhánh; hai con trỏ đi về hai hướng; commit vẫn còn trong kho, chỉ là không con trỏ nào chỉ tới.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Repo</dt><dd>Thư mục có thư mục con <code>.git</code>, nơi Git cất toàn bộ lịch sử.</dd>
+<dt>Hash (SHA)</dt><dd>Chuỗi 40 ký tự hex tính từ nội dung. Nội dung đổi một byte thì hash đổi hoàn toàn; cùng nội dung thì luôn cùng hash.</dd>
+<dt>Blob</dt><dd>Object lưu nội dung một file, không có tên file.</dd>
+<dt>Tree</dt><dd>Object lưu một thư mục: danh sách tên file, quyền, và hash của blob hay tree con.</dd>
+<dt>Commit</dt><dd>Object trỏ tới một tree (ảnh chụp thư mục gốc), tới commit cha, kèm tác giả, thời gian, thông điệp.</dd>
+<dt>Nhánh (branch)</dt><dd>File trong <code>.git/refs/heads/</code> chứa hash của một commit. Commit mới trên nhánh thì file đó được ghi hash mới.</dd>
+<dt><code>HEAD</code></dt><dd>Con trỏ "bạn đang ở đâu". Thường trỏ tới một nhánh; trỏ thẳng vào commit thì gọi là detached HEAD.</dd>
+</dl>
+
+<h2>Git lưu một commit thế nào</h2>
+<ol class="steps">
+<li><strong><code>git add hoc-sinh.csv</code></strong>: Git tính hash của nội dung file, cất nội dung vào kho thành một blob, và ghi vào vùng staging "file này ứng với blob kia".</li>
+<li><strong><code>git commit</code></strong>: Git dựng tree từ vùng staging (tên file và hash blob), cất tree vào kho.</li>
+<li><strong>Tạo commit</strong>: object ghi hash của tree, hash của commit cha (commit HEAD đang trỏ tới), tác giả, giờ, thông điệp. Cất vào kho, nhận về hash của commit.</li>
+<li><strong>Dời nhánh</strong>: file của nhánh hiện tại được ghi hash commit mới. Thế là xong.</li>
+<li><strong>File không đổi giữa hai commit</strong> có cùng nội dung, nên cùng hash, nên cùng một blob. Ảnh chụp toàn bộ mà không tốn gấp đôi chỗ.</li>
+</ol>
+
+<h2>Làm thử: soi thẳng vào kho</h2>
+<p>Trong một thư mục trống:</p>
+<pre><code>git init -b main
+printf 'An,9A\n' &gt; hoc-sinh.csv
+printf 'An,9A\n' | git hash-object --stdin
+git add hoc-sinh.csv
+git commit -m "Thêm học sinh An"
+git cat-file -t 5f0a9cbcad15ba51547f6a85bcfbfad771ae3bc5
+git cat-file -p 5f0a9cbcad15ba51547f6a85bcfbfad771ae3bc5
+git cat-file -p 'HEAD^{tree}'
+cat .git/HEAD
+git branch thu
+diff .git/refs/heads/thu .git/refs/heads/main &amp;&amp; echo "hai nhánh, cùng một hash"</code></pre>
+<p><strong>Kết quả mong đợi</strong> (bỏ qua dòng Git in khi init và commit):</p>
+<pre><code>5f0a9cbcad15ba51547f6a85bcfbfad771ae3bc5
+blob
+An,9A
+100644 blob 5f0a9cbcad15ba51547f6a85bcfbfad771ae3bc5	hoc-sinh.csv
+ref: refs/heads/main
+hai nhánh, cùng một hash</code></pre>
+<p>Hash của blob trên máy bạn giống y hệt hash trên: nó chỉ phụ thuộc vào nội dung <code>An,9A</code> và một dấu xuống dòng. Ai, ở đâu, lúc nào tạo ra nội dung đó cũng được cùng hash. Còn hash của commit thì khác ở mỗi máy, vì commit chứa tên tác giả và thời gian.</p>
+<p>Chạy thêm <code>git cat-file -p HEAD</code>: bạn thấy dòng <code>tree ...</code>, dòng <code>author ...</code>, dòng <code>committer ...</code> và thông điệp. Commit sau sẽ có thêm dòng <code>parent ...</code>. Tạo nhánh <code>thu</code> chỉ chép 41 byte (40 ký tự hash và một dấu xuống dòng) sang một file mới: vì vậy tạo nhánh trong Git gần như không tốn gì.</p>
+
+<h2>Dùng trong hocphi</h2>
+<ul>
+<li><strong>Đừng sợ tạo nhánh</strong>: mỗi việc một nhánh, như repo này đang làm với mỗi pull request.</li>
+<li><strong>Commit "mất" sau <code>reset</code> vẫn còn trong kho</strong>; <code>git reflog</code> liệt kê các nơi HEAD từng trỏ tới, tìm lại hash và tạo nhánh trỏ vào nó.</li>
+<li><strong>Không commit file lớn hay bí mật</strong>: đã vào kho là ở trong lịch sử, xoá file ở commit sau thì blob cũ vẫn còn. Lộ mật khẩu thì phải đổi mật khẩu, không chỉ xoá file.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Mỗi commit lưu những thay đổi so với commit trước."</span><span class="fix">Mỗi commit trỏ tới một ảnh chụp toàn bộ thư mục. Diff được Git tính ra khi bạn hỏi.</span></p>
+<p><span class="wrong">"Tạo nhánh là chép cả thư mục ra một bản mới."</span><span class="fix">Nhánh là một file chứa một hash. Tạo nhánh chép đúng 41 byte.</span></p>
+<p><span class="wrong">"Xoá file bí mật ở commit sau là an toàn."</span><span class="fix">Blob cũ vẫn ở trong lịch sử. Coi bí mật đó đã lộ và đổi nó.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Hai file khác tên, cùng nội dung, nằm trong một commit. Git lưu mấy blob?</summary><div><p>Một. Blob chỉ chứa nội dung, hash tính từ nội dung, nên hai file cùng nội dung dùng chung một blob. Tên file nằm trong tree.</p></div></details>
+<details><summary>"Detached HEAD" nghĩa là gì?</summary><div><p>HEAD trỏ thẳng vào một commit thay vì vào một nhánh, thường do <code>git checkout &lt;hash&gt;</code>. Commit mới tạo ở đây không nhánh nào trỏ tới; muốn giữ thì tạo nhánh: <code>git switch -c ten-nhanh</code>.</p></div></details>
+<details><summary>Vì sao sửa thông điệp của một commit cũ thì hash của nó và mọi commit sau đều đổi?</summary><div><p>Hash commit tính từ nội dung, gồm cả thông điệp và hash của commit cha. Đổi thông điệp thì hash đổi; commit con chứa hash cha nên hash của nó đổi theo, cứ thế tới commit mới nhất.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Git lưu dữ liệu thế nào?</summary><div><p>Là một kho object đánh địa chỉ theo nội dung. Blob chứa nội dung file, tree chứa danh sách file và thư mục con, commit trỏ tới một tree gốc và commit cha. Mọi object được đặt tên bằng hash của nội dung. Nhánh và HEAD là con trỏ tới commit.</p></div></details>
+<details><summary>Branch trong Git là gì? Vì sao tạo branch rẻ?</summary><div><p>Là một con trỏ có tên tới một commit, lưu thành một file nhỏ chứa hash. Tạo branch chỉ là ghi một file 41 byte, không chép dữ liệu nào.</p></div></details>
+<details><summary>Lỡ commit mật khẩu lên repo công khai, bạn làm gì?</summary><div><p>Đổi mật khẩu ngay, vì nó đã nằm trong lịch sử và có thể đã bị sao chép. Sau đó mới xoá khỏi lịch sử bằng công cụ viết lại lịch sử nếu cần, và chuyển bí mật sang biến môi trường, thêm file vào <code>.gitignore</code>.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Commit là ảnh chụp toàn bộ thư mục kèm con trỏ về commit cha, không phải danh sách thay đổi.</li>
+<li>Mọi object được đặt tên bằng hash của nội dung: cùng nội dung thì cùng hash, đổi một byte thì đổi hash.</li>
+<li>Nhánh và HEAD chỉ là con trỏ; tạo nhánh gần như không tốn gì, commit "mất" thường vẫn tìm lại được bằng reflog.</li>
+</ol>
+</div>

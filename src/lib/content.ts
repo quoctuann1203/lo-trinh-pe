@@ -18,6 +18,8 @@ import { k1 } from '@/content/khoi-dong-1';
 import { quiz as quizK1 } from '@/content/khoi-dong-1/quiz';
 import { k2 } from '@/content/khoi-dong-2';
 import { quiz as quizK2 } from '@/content/khoi-dong-2/quiz';
+import { k3 } from '@/content/khoi-dong-3';
+import { quiz as quizK3 } from '@/content/khoi-dong-3/quiz';
 import type { QuizQuestion, Topic, Week, WeekQuiz } from '@/content/types';
 
 /**
@@ -30,8 +32,8 @@ export const weeks: Week[] = [week1, week2, week3, week4, week5, week6, week7];
 export const quizzes: Record<number, WeekQuiz> = { 1: quiz1, 2: quiz2, 3: quiz3, 4: quiz4, 5: quiz5, 6: quiz6, 7: quiz7 };
 
 /** Giai đoạn 0 (Khởi động): các tuần K1–K3 đã soạn, đánh số 1, 2, 3, nằm ở /khoi-dong/N. */
-export const warmups: Week[] = [k1, k2];
-export const warmupQuizzes: Record<number, WeekQuiz> = { 1: quizK1, 2: quizK2 };
+export const warmups: Week[] = [k1, k2, k3];
+export const warmupQuizzes: Record<number, WeekQuiz> = { 1: quizK1, 2: quizK2, 3: quizK3 };
 
 export const TOTAL_WEEKS = 52;
 export const TOTAL_WARMUPS = 3;

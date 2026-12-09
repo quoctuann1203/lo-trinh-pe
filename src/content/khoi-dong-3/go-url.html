@@ -1,0 +1,95 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Gõ <code>https://hocphi.vn/api/hoa-don</code> và Enter thì trình duyệt đi qua bốn chặng: <strong>DNS</strong> đổi tên miền <code>hocphi.vn</code> thành địa chỉ IP; <strong>TCP</strong> mở kết nối tới IP đó ở cổng 443; <strong>TLS</strong> mã hoá kết nối và kiểm chứng chỉ của server; <strong>HTTP</strong> gửi <code>GET /api/hoa-don</code> và nhận response.</p>
+<p>Hình dung gửi thư bảo đảm cho trường. Tra danh bạ ra địa chỉ (DNS). Bưu tá gõ cửa đúng số nhà, đúng phòng (TCP tới IP và cổng). Người nhận trình thẻ ngành, hai bên thống nhất dùng phong bì niêm phong (TLS). Rồi mới đưa lá thư và nhận thư trả lời (HTTP).</p>
+</div>
+
+<h2>Vì sao developer cần biết đường đi của một request</h2>
+<p>Khi "API không gọi được", câu hỏi đầu tiên là: hỏng ở chặng nào? Mỗi chặng hỏng một kiểu và có thông báo riêng:</p>
+<ul>
+<li><code>ENOTFOUND</code> / <code>getaddrinfo</code>: DNS không ra IP. Sai tên miền, hoặc tên miền chưa trỏ.</li>
+<li><code>ECONNREFUSED</code>: tới được máy nhưng không ai nghe ở cổng đó. Server chưa chạy, hoặc sai cổng.</li>
+<li><code>ETIMEDOUT</code>: không ai trả lời. Tường lửa, sai IP, mạng.</li>
+<li>Lỗi chứng chỉ: TLS không tin server. Chứng chỉ hết hạn, sai tên miền.</li>
+<li>Có status 4xx, 5xx: bốn chặng đều ổn, lỗi nằm ở ứng dụng.</li>
+</ul>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>URL</dt><dd>Địa chỉ đầy đủ: giao thức, tên máy, cổng, đường dẫn, query, fragment.</dd>
+<dt>DNS</dt><dd>Hệ thống tra cứu tên miền ra địa chỉ IP, có bộ nhớ đệm ở nhiều tầng (trình duyệt, máy, nhà mạng).</dd>
+<dt>Địa chỉ IP</dt><dd>Số định danh một máy trên mạng: <code>203.0.113.10</code> (IPv4) hay dạng dài hơn (IPv6). <code>127.0.0.1</code> là chính máy mình.</dd>
+<dt>Cổng (port)</dt><dd>Số từ 0 tới 65535 chọn chương trình nào trên máy nhận kết nối. HTTP mặc định 80, HTTPS mặc định 443.</dd>
+<dt>TCP</dt><dd>Giao thức mở một kết nối tin cậy giữa hai máy: dữ liệu tới đủ, đúng thứ tự.</dd>
+<dt>TLS</dt><dd>Lớp mã hoá chạy trên TCP. Server trình chứng chỉ để chứng minh nó đúng là tên miền bạn gõ. HTTPS là HTTP chạy trên TLS.</dd>
+<dt>Origin</dt><dd>Bộ ba giao thức, tên máy, cổng: <code>https://hocphi.vn</code>. Trình duyệt dùng nó cho các quy tắc bảo mật như CORS.</dd>
+</dl>
+
+<h2>Bốn chặng của một request</h2>
+<ol class="steps">
+<li><strong>Tách URL</strong>: giao thức <code>https</code>, máy <code>hocphi.vn</code>, cổng mặc định 443, đường dẫn <code>/api/hoa-don</code>. Phần sau <code>#</code> không bao giờ được gửi lên server.</li>
+<li><strong>DNS</strong>: hỏi "hocphi.vn ở IP nào?". Có trong bộ nhớ đệm thì trả ngay; không thì hỏi dần lên các máy chủ DNS.</li>
+<li><strong>TCP</strong>: mở kết nối tới IP đó, cổng 443, bằng ba bước bắt tay. Mỗi lượt đi về giữa hai máy tốn thời gian, xa thì càng chậm.</li>
+<li><strong>TLS</strong>: hai bên thoả thuận cách mã hoá; server gửi chứng chỉ; trình duyệt kiểm chứng chỉ do tổ chức đáng tin cấp và đúng tên <code>hocphi.vn</code>. Từ đây mọi byte đều được mã hoá.</li>
+<li><strong>HTTP</strong>: gửi request (<code>GET /api/hoa-don</code>, header <code>Host: hocphi.vn</code>, cookie...), nhận response (status, header, body). Kết nối thường được giữ lại cho các request sau, khỏi lặp lại DNS, TCP, TLS.</li>
+</ol>
+
+<h2>Làm thử: mổ một URL</h2>
+<p>Tạo <code>url.mjs</code>, đoán từng dòng, rồi chạy <code>node url.mjs</code>.</p>
+<pre><code>const u = new URL('https://hocphi.vn:8443/api/hoa-don?thang=2026-12&amp;lop=9A#tong');
+console.log(u.protocol, u.hostname, u.port, u.pathname);
+console.log(u.search, u.searchParams.get('lop'), u.hash);
+
+const macDinh = new URL('https://hocphi.vn/api');
+console.log(JSON.stringify(macDinh.port), new URL('http://hocphi.vn').origin);
+
+const ten = new URL('https://hocphi.vn/tim');
+ten.searchParams.set('q', 'Bình &amp; An');
+console.log(ten.href);
+console.log(new URL('../anh/logo.png', 'https://hocphi.vn/api/hoa-don/7').href);</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>https: hocphi.vn 8443 /api/hoa-don
+?thang=2026-12&amp;lop=9A 9A #tong
+"" http://hocphi.vn
+https://hocphi.vn/tim?q=B%C3%ACnh+%26+An
+https://hocphi.vn/api/anh/logo.png</code></pre>
+<p>Cổng mặc định hiện thành chuỗi rỗng: <code>URL</code> không ghi cổng khi nó trùng mặc định của giao thức. Chữ "Bình &amp; An" được mã hoá: chữ có dấu thành các byte UTF-8 dạng <code>%C3%AC</code>, dấu cách thành <code>+</code>, và <code>&amp;</code> thành <code>%26</code> để không bị hiểu là ranh giới giữa hai tham số. Đó là lý do không bao giờ nối chuỗi tay để tạo query.</p>
+<p>Rồi xem bốn chặng thật bằng <code>curl -v https://example.com -o /dev/null</code>. Các dòng bắt đầu bằng <code>*</code> là curl kể chuyện: dòng có IP là kết quả DNS, dòng <code>Connected to</code> là TCP xong, các dòng về <code>SSL</code>/<code>TLS</code> và chứng chỉ là TLS, dòng bắt đầu bằng <code>&gt;</code> là request, bằng <code>&lt;</code> là response. Địa chỉ IP và phiên bản TLS trên máy bạn sẽ khác.</p>
+
+<h2>Dùng trong hocphi</h2>
+<ul>
+<li>Server Node ở tuần 1 nghe cổng 3000 trên <code>localhost</code>; lên production ở tuần 40 thì Nginx nghe 443, lo TLS, rồi chuyển request vào cổng 3000.</li>
+<li>Tạo URL có tham số luôn bằng <code>URL</code> và <code>searchParams</code>: tên học sinh có dấu, có <code>&amp;</code> hay dấu cách vẫn đúng.</li>
+<li>Tuần 39 bạn trỏ tên miền về server bằng Route53: đó chính là chặng DNS, và thay đổi DNS cần thời gian để các bộ nhớ đệm hết hạn.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Phần sau dấu # cũng được gửi lên server."</span><span class="fix">Fragment chỉ ở trình duyệt, không bao giờ nằm trong request HTTP.</span></p>
+<p><span class="wrong">"HTTPS che được cả tên miền tôi đang truy cập."</span><span class="fix">Nội dung, đường dẫn, header được mã hoá. Tên miền vẫn lộ qua truy vấn DNS và lúc bắt đầu TLS, IP đích thì luôn thấy.</span></p>
+<p><span class="wrong">"ECONNREFUSED nghĩa là server bị lỗi code."</span><span class="fix">Nghĩa là không có process nào nghe ở cổng đó. Lỗi code thì server vẫn trả về, thường là 500.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>fetch('http://localhost:3000')</code> báo <code>ECONNREFUSED</code>. Chặng nào hỏng, kiểm gì?</summary><div><p>TCP: không có process nào nghe cổng 3000. Kiểm server đã chạy chưa, chạy ở cổng nào (log khi khởi động), và <code>lsof -i :3000</code>.</p></div></details>
+<details><summary>Vì sao lần gọi API đầu tiên tới một server xa thường chậm hơn các lần sau?</summary><div><p>Lần đầu phải làm DNS, bắt tay TCP và TLS, mỗi bước tốn vài lượt đi về. Các lần sau dùng lại kết nối đã mở và kết quả DNS đã lưu.</p></div></details>
+<details><summary><code>https://hocphi.vn</code> và <code>https://hocphi.vn:443</code> có cùng origin không?</summary><div><p>Có. 443 là cổng mặc định của https, nên hai URL cùng giao thức, cùng máy, cùng cổng.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Điều gì xảy ra khi bạn gõ một URL vào trình duyệt và nhấn Enter?</summary><div><p>Trình duyệt tách URL; tra DNS ra IP (qua các tầng bộ nhớ đệm); mở kết nối TCP tới IP và cổng; với HTTPS thì bắt tay TLS, kiểm chứng chỉ; gửi request HTTP; server xử lý và trả response; trình duyệt đọc HTML, tải thêm CSS, JS, ảnh (lặp lại các bước với từng tài nguyên, thường dùng lại kết nối), rồi dựng trang.</p></div></details>
+<details><summary>TLS bảo vệ được gì, không bảo vệ được gì?</summary><div><p>Bảo vệ nội dung khỏi bị đọc và sửa trên đường đi, và xác thực server đúng là tên miền đó. Không bảo vệ được nếu chính server bị xâm nhập, không giấu được việc bạn kết nối tới IP và tên miền nào, và không kiểm được dữ liệu bạn gửi là hợp lệ.</p></div></details>
+<details><summary>Phân biệt lỗi DNS, lỗi kết nối và lỗi ứng dụng khi gọi API.</summary><div><p>DNS: <code>ENOTFOUND</code>, không ra IP. Kết nối: <code>ECONNREFUSED</code> (không ai nghe cổng) hoặc timeout (không tới được). Ứng dụng: có response với status 4xx hay 5xx, nghĩa là mạng ổn, lỗi ở logic hoặc dữ liệu.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Bốn chặng: DNS ra IP, TCP tới IP và cổng, TLS mã hoá và kiểm chứng chỉ, HTTP gửi request nhận response.</li>
+<li>Mỗi chặng hỏng một kiểu: <code>ENOTFOUND</code>, <code>ECONNREFUSED</code> hay timeout, lỗi chứng chỉ, còn có status là lỗi ứng dụng.</li>
+<li>Tạo URL bằng <code>new URL</code> và <code>searchParams</code>; phần sau <code>#</code> không bao giờ tới server.</li>
+</ol>
+</div>

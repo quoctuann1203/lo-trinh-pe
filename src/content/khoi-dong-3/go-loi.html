@@ -1,0 +1,94 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Một thông báo lỗi có hai phần: <strong>dòng đầu</strong> nói cái gì sai (loại lỗi và mô tả), <strong>stack trace</strong> nói lỗi xảy ra ở đâu và đã đi qua những hàm nào để tới đó. Gỡ rối là một quy trình: tái hiện được lỗi, khoanh vùng, hiểu nguyên nhân, sửa, rồi kiểm lại.</p>
+<p>Hình dung thầy giáo nhận phản ánh "hoá đơn của em Chi sai". Không đoán mò: thầy xin đúng hoá đơn đó (tái hiện), lần ngược từng bước ai đã ghi gì vào sổ (stack trace), dừng lại ở từng bước xem con số lúc đó là bao nhiêu (breakpoint), tìm ra chỗ cộng nhầm, sửa, rồi tính lại để chắc chắn.</p>
+</div>
+
+<h2>Vì sao cần học cách gỡ rối</h2>
+<p>Bạn sẽ dành nhiều thời gian đọc lỗi hơn viết code mới. Người mới thấy lỗi đỏ thì đọc lướt, đoán, sửa đại một chỗ, chạy lại, rồi lặp. Người có kinh nghiệm đọc kỹ dòng đầu, nhảy tới dòng đầu tiên của stack trace nằm trong code của mình, và thường thấy nguyên nhân trong một phút. Kỹ năng này dùng mỗi ngày, ở mọi tuần sau.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Stack trace</dt><dd>Danh sách các lần gọi hàm đang dở dang lúc lỗi xảy ra. Dòng trên cùng là nơi lỗi bị ném; mỗi dòng dưới là hàm đã gọi dòng trên.</dd>
+<dt>Frame</dt><dd>Một dòng trong stack trace: tên hàm, file, dòng, cột.</dd>
+<dt>Tái hiện (reproduce)</dt><dd>Tìm được các bước chắc chắn làm lỗi xảy ra lại. Chưa tái hiện được thì chưa sửa được.</dd>
+<dt>Breakpoint</dt><dd>Điểm dừng đặt trong editor; chương trình chạy tới đó thì dừng để bạn xem giá trị của mọi biến.</dd>
+<dt>Debugger</dt><dd>Công cụ chạy chương trình từng bước: dừng ở breakpoint, đi tiếp một dòng, đi vào trong hàm, xem call stack.</dd>
+<dt>Chia đôi (bisect)</dt><dd>Khoanh vùng bằng cách loại một nửa mỗi lần: nửa code, nửa dữ liệu, hay nửa số commit với <code>git bisect</code>.</dd>
+</dl>
+
+<h2>Quy trình gỡ một lỗi</h2>
+<ol class="steps">
+<li><strong>Đọc dòng đầu đến hết.</strong> <code>TypeError: Cannot read properties of null (reading 'ten')</code> nói rất cụ thể: có một giá trị là <code>null</code>, và code đang đọc <code>.ten</code> từ nó.</li>
+<li><strong>Tìm frame đầu tiên thuộc code của bạn</strong> trong stack trace, bỏ qua các dòng của <code>node:internal</code> hay <code>node_modules</code>. Mở đúng file, đúng dòng đó.</li>
+<li><strong>Tái hiện với dữ liệu nhỏ nhất</strong>: dòng dữ liệu nào, request nào gây lỗi? Viết lại thành một test hoặc một lệnh chạy được.</li>
+<li><strong>Khoanh vùng</strong>: đặt breakpoint trước dòng lỗi, xem giá trị thật của từng biến. Không đoán được chỗ thì chia đôi: tắt nửa code, bớt nửa dữ liệu, hay <code>git bisect</code> nếu lỗi mới xuất hiện sau một loạt commit.</li>
+<li><strong>Sửa nguyên nhân, không sửa triệu chứng.</strong> Hỏi vì sao giá trị lại là <code>null</code>, rồi sửa ở đó. Chạy lại bước tái hiện, và giữ nó thành một test.</li>
+</ol>
+
+<h2>Làm thử: đọc một stack trace</h2>
+<p>Tạo <code>loi.mjs</code>. Đoán lỗi gì sẽ xảy ra và ở hàm nào, rồi chạy <code>node loi.mjs</code>.</p>
+<pre><code>const hoaDon = [
+  { id: 1, hocSinh: { ten: 'An' }, soTien: 800000 },
+  { id: 2, hocSinh: null, soTien: 600000 },
+];
+
+function tenHocSinh(hd) {
+  return hd.hocSinh.ten.toUpperCase();
+}
+
+function inDanhSach(ds) {
+  return ds.map((hd) =&gt; `${hd.id}: ${tenHocSinh(hd)}`);
+}
+
+try {
+  console.log(inDanhSach(hoaDon));
+} catch (e) {
+  console.log(e.name + ': ' + e.message);
+  const ham = [...e.stack.matchAll(/at ([\w.]+) \(/g)].map((m) =&gt; m[1]).slice(0, 3);
+  console.log(ham);
+}</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>TypeError: Cannot read properties of null (reading 'ten')
+[ 'tenHocSinh', 'Array.map', 'inDanhSach' ]</code></pre>
+<p>Đọc từ trên xuống: lỗi xảy ra trong <code>tenHocSinh</code>, được gọi bởi một callback của <code>Array.map</code>, được gọi từ <code>inDanhSach</code>. Đoạn <code>matchAll</code> chỉ để lọc gọn tên hàm; khi lỗi thật xảy ra bạn sẽ thấy cả stack, mỗi dòng kèm đường dẫn file và số dòng, số cột. Bỏ <code>try/catch</code> đi rồi chạy lại để thấy bản đầy đủ.</p>
+<p>Giờ gỡ bằng debugger: mở thư mục trong VS Code, bấm vào lề trái cạnh dòng <code>return hd.hocSinh.ten...</code> để đặt breakpoint (một chấm đỏ), mở <strong>Run and Debug</strong>, chọn Node.js. Chương trình dừng ở lần gọi đầu; bấm Continue để tới lần thứ hai, rồi di chuột lên <code>hd</code> để thấy <code>hocSinh: null</code>. Khung <strong>Call Stack</strong> bên trái là chính stack trace ở trên, nhưng bạn bấm vào từng tầng để xem biến của tầng đó.</p>
+
+<h2>Dùng trong hocphi</h2>
+<ul>
+<li><strong>Sửa nguyên nhân</strong>: hoá đơn có <code>hocSinh: null</code> vì học sinh đã bị xoá? Câu trả lời đúng có thể là ràng buộc khoá ngoại ở database (tuần 4), không phải thêm <code>?.</code> khắp nơi để giấu lỗi.</li>
+<li><strong>Log có ngữ cảnh</strong>: khi ghi log lỗi ở server, ghi kèm id của hoá đơn, của request. "Lỗi khi in danh sách" không giúp được ai; "hoá đơn 2 không có học sinh" thì giúp.</li>
+<li><strong>Lỗi trong code TypeScript</strong>: Node chạy file <code>.ts</code> với số dòng, số cột trùng với file gốc vì kiểu chỉ được thay bằng khoảng trắng, nên stack trace chỉ đúng chỗ.</li>
+<li><strong>Mỗi lỗi đã sửa thành một test</strong> (tuần 2), để nó không quay lại.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Thêm <code>?.</code> vào là hết lỗi."</span><span class="fix">Hết thông báo lỗi, không hết lỗi. Hỏi vì sao giá trị là null và sửa ở đó.</span></p>
+<p><span class="wrong">"Dòng cuối của stack trace là chỗ lỗi xảy ra."</span><span class="fix">Dòng trên cùng là nơi lỗi bị ném. Các dòng dưới là những hàm đã gọi dẫn tới đó.</span></p>
+<p><span class="wrong">"Rải console.log khắp nơi là cách gỡ rối nhanh nhất."</span><span class="fix">Đôi khi là vậy. Nhưng breakpoint cho xem mọi biến cùng lúc, ở đúng thời điểm, không phải sửa code rồi chạy lại.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>TypeError: hd.soTien.toFixed is not a function</code>. Nghi ngờ đầu tiên?</summary><div><p><code>hd.soTien</code> không phải số; rất có thể là chuỗi đọc từ form, CSV hay JSON. Xem giá trị thật của nó tại dòng đó, rồi sửa ở chỗ dữ liệu đi vào (đổi kiểu và kiểm), không phải ở chỗ gọi <code>toFixed</code>.</p></div></details>
+<details><summary>Stack trace dài 15 dòng, phần lớn có <code>node:internal</code> và <code>node_modules</code>. Đọc dòng nào trước?</summary><div><p>Dòng đầu tiên, tính từ trên xuống, trỏ vào file của project bạn. Đó thường là nơi code của bạn đưa dữ liệu sai cho thư viện, hoặc tự gây lỗi.</p></div></details>
+<details><summary>Hôm qua chạy đúng, hôm nay sai, giữa hai lúc có 30 commit. Tìm commit gây lỗi thế nào?</summary><div><p><code>git bisect</code>: đánh dấu một commit tốt và một commit xấu, Git đưa bạn tới commit ở giữa để kiểm; mỗi lần trả lời tốt hay xấu loại được một nửa. Với 30 commit, khoảng 5 lần kiểm là ra.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Kể lại cách bạn gỡ một lỗi khó.</summary><div><p>Đầu tiên tái hiện được lỗi một cách chắc chắn và thu nhỏ trường hợp gây lỗi. Đọc kỹ thông báo và stack trace để biết bắt đầu từ đâu. Khoanh vùng bằng debugger hoặc chia đôi. Khi tìm ra nguyên nhân thì sửa ở gốc, viết một test tái hiện lỗi, và kiểm test đó đỏ trước, xanh sau khi sửa.</p></div></details>
+<details><summary>Stack trace là gì, đọc thế nào?</summary><div><p>Là chuỗi các lần gọi hàm đang dở lúc lỗi xảy ra. Dòng trên cùng là nơi lỗi bị ném, các dòng dưới là hàm gọi tới nó, theo thứ tự ngược. Tôi tìm frame đầu tiên thuộc code của mình, mở đúng dòng đó, rồi lần xuống nếu cần biết dữ liệu đến từ đâu.</p></div></details>
+<details><summary>Khi nào bạn dùng debugger thay vì console.log?</summary><div><p>Khi cần xem nhiều biến cùng lúc, đi từng bước qua một đoạn logic, hay xem trạng thái ở từng tầng của call stack. console.log hợp với việc theo dõi nhanh một giá trị, hoặc ở môi trường không gắn debugger được, như log trên production.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Dòng đầu nói cái gì sai; stack trace đọc từ trên xuống, tìm frame đầu tiên trong code của bạn.</li>
+<li>Quy trình: tái hiện, khoanh vùng bằng breakpoint hoặc chia đôi, sửa nguyên nhân, giữ bước tái hiện thành test.</li>
+<li>Đừng giấu lỗi bằng <code>?.</code> hay <code>try/catch</code> rỗng; hỏi vì sao dữ liệu sai và sửa ở chỗ nó đi vào.</li>
+</ol>
+</div>
