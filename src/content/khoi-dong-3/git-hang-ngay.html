@@ -1,0 +1,104 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Một ngày với Git là vòng lặp: sửa file, <code>git status</code> xem đã đổi gì, <code>git add</code> chọn thay đổi đưa vào commit, <code>git commit</code> chụp lại kèm một câu nói rõ vì sao. Việc mới thì làm trên <strong>nhánh</strong> riêng; xong thì <strong>merge</strong>. Hai nhánh sửa cùng một dòng theo hai cách thì Git dừng lại hỏi bạn chọn bên nào: đó là <strong>conflict</strong>.</p>
+<p>Hình dung hai cô giáo cùng sửa bảng phân lớp, mỗi người một bản photo. Ai sửa dòng khác nhau thì gộp lại dễ. Cả hai cùng sửa dòng của em Bình, một người ghi 9C, một người ghi 9D: không ai tự quyết thay được, phải hỏi.</p>
+</div>
+
+<h2>Vì sao cần một quy trình Git hằng ngày</h2>
+<p>Không có Git, "bản trước còn chạy" là một thư mục tên <code>hocphi-final-2</code>. Có Git mà dùng tuỳ tiện thì lịch sử là một chuỗi commit "update", "fix", "wip" không ai đọc được, và mọi thứ dồn trên một nhánh nên thử nghiệm dở dang làm hỏng bản đang chạy. Vòng lặp nhỏ và thói quen tốt từ đầu giúp bạn quay lại bất kỳ lúc nào, và làm việc cùng người khác qua pull request ở tuần 21.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Thư mục làm việc</dt><dd>Các file bạn đang thấy và sửa.</dd>
+<dt>Staging (index)</dt><dd>Vùng chờ: những thay đổi đã <code>git add</code>, sẽ vào commit kế tiếp.</dd>
+<dt>Untracked</dt><dd>File mới Git chưa từng theo dõi. <code>git status --short</code> đánh dấu <code>??</code>.</dd>
+<dt><code>.gitignore</code></dt><dd>Danh sách file và thư mục Git bỏ qua: <code>node_modules/</code>, <code>.env</code>, file build.</dd>
+<dt>Merge</dt><dd>Gộp lịch sử của một nhánh vào nhánh hiện tại. Khi hai bên đều có commit mới, Git tạo một merge commit có hai cha.</dd>
+<dt>Conflict</dt><dd>Hai nhánh sửa cùng một chỗ khác nhau; Git ghi cả hai phiên bản vào file, đánh dấu bằng <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code>, <code>=======</code>, <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>, và chờ bạn quyết.</dd>
+</dl>
+
+<h2>Vòng lặp một commit</h2>
+<ol class="steps">
+<li><strong>Sửa file.</strong> Git chưa ghi gì cả.</li>
+<li><strong><code>git status</code></strong> và <strong><code>git diff</code></strong>: xem file nào đổi, đổi dòng nào. Bước này bắt được file lỡ sửa và dòng <code>console.log</code> quên xoá.</li>
+<li><strong><code>git add &lt;file&gt;</code></strong>: đưa đúng những thay đổi thuộc một việc vào staging. Hai việc khác nhau thì hai commit.</li>
+<li><strong><code>git commit -m "..."</code></strong>: thông điệp nói commit làm gì và vì sao, như "Bình chuyển sang 9C theo đơn phụ huynh", không phải "update".</li>
+<li><strong>Làm việc lớn hơn một commit</strong>: <code>git switch -c ten-nhanh</code> trước, commit trên đó, xong thì về <code>main</code> và <code>git merge ten-nhanh</code>.</li>
+</ol>
+
+<h2>Làm thử: tự tạo rồi tự gỡ một conflict</h2>
+<p>Trong một thư mục trống, chạy lần lượt:</p>
+<pre><code>git init -b main
+printf 'An,9A\nBình,9B\n' &gt; hoc-sinh.csv
+git add hoc-sinh.csv &amp;&amp; git commit -m "Danh sách lớp"
+
+git switch -c sua-lop
+printf 'An,9A\nBình,9C\n' &gt; hoc-sinh.csv
+git commit -am "Bình chuyển sang 9C"
+
+git switch main
+printf 'An,9A\nBình,9D\n' &gt; hoc-sinh.csv
+git commit -am "Bình chuyển sang 9D"
+
+git merge sua-lop
+cat hoc-sinh.csv
+git status --short</code></pre>
+<p><strong>Kết quả mong đợi</strong> từ lệnh <code>git merge</code> trở đi:</p>
+<pre><code>Auto-merging hoc-sinh.csv
+CONFLICT (content): Merge conflict in hoc-sinh.csv
+Automatic merge failed; fix conflicts and then commit the result.
+An,9A
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+Bình,9D
+=======
+Bình,9C
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; sua-lop
+UU hoc-sinh.csv</code></pre>
+<p>Phần giữa <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> và <code>=======</code> là bản của nhánh bạn đang đứng (<code>main</code>); phần sau là bản của <code>sua-lop</code>. Dòng <code>An,9A</code> không ai sửa nên Git tự giữ. Gỡ bằng cách sửa file thành nội dung đúng (ở đây chọn 9C), xoá cả ba dòng đánh dấu, rồi:</p>
+<pre><code>git add hoc-sinh.csv
+git commit -m "Gộp sua-lop: chọn 9C theo đơn phụ huynh"
+git log --oneline --graph</code></pre>
+<p>Đồ thị cho thấy hai nhánh tách ra từ "Danh sách lớp" và gặp lại ở merge commit. Muốn bỏ dở một lần merge đang conflict thì <code>git merge --abort</code> đưa mọi thứ về như trước khi merge.</p>
+
+<h2>Dùng trong hocphi</h2>
+<pre><code># .gitignore của hocphi
+node_modules/
+.env
+.next/
+*.log</code></pre>
+<ul>
+<li>Tạo <code>.gitignore</code> <strong>trước</strong> commit đầu tiên. Thêm sau thì file đã commit vẫn được theo dõi; phải <code>git rm --cached</code> nó.</li>
+<li>Mỗi tính năng một nhánh, mỗi việc nhỏ một commit. Trước khi commit luôn <code>git diff --staged</code> xem lại đúng những gì sắp vào.</li>
+<li>Conflict hay xảy ra ở file dùng chung như <code>package.json</code> và lockfile. Với lockfile, cách an toàn là lấy bản của một bên rồi chạy lại <code>npm install</code>.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Conflict nghĩa là Git bị lỗi."</span><span class="fix">Git đang làm đúng việc: hai người sửa cùng một chỗ, nó không đoán thay bạn.</span></p>
+<p><span class="wrong">"<code>git add .</code> rồi commit cho nhanh."</span><span class="fix">Dễ commit nhầm file rác, file bí mật, và trộn hai việc vào một commit. Xem git status trước, add đúng file.</span></p>
+<p><span class="wrong">"Thêm <code>.env</code> vào .gitignore là nó biến khỏi repo."</span><span class="fix">.gitignore chỉ chặn file chưa được theo dõi. File đã commit phải git rm --cached, và bí mật trong đó coi như đã lộ.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>git status --short</code> in <code> M a.ts</code> và <code>M  b.ts</code> (chữ M ở cột khác nhau). Khác gì nhau?</summary><div><p>Cột đầu là staging, cột hai là thư mục làm việc. <code>M  b.ts</code>: thay đổi đã <code>git add</code>, sẽ vào commit. <code> M a.ts</code>: đã sửa nhưng chưa add.</p></div></details>
+<details><summary>Đang conflict giữa chừng và muốn quay về như trước khi merge?</summary><div><p><code>git merge --abort</code>. Thư mục làm việc và nhánh trở lại trạng thái trước lệnh merge.</p></div></details>
+<details><summary>Thông điệp commit nào tốt hơn: "fix bug" hay "Không tính học phí cho buổi giáo viên nghỉ"?</summary><div><p>Cái sau: đọc log là biết commit làm gì và vì sao, không phải mở diff. Sáu tháng sau tìm "vì sao học phí tháng 3 bị trừ", bạn sẽ cảm ơn chính mình.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Staging area dùng để làm gì?</summary><div><p>Để chọn chính xác những thay đổi nào vào commit kế tiếp. Nhờ vậy sửa nhiều thứ cùng lúc vẫn tách được thành các commit nhỏ, mỗi commit một việc, dễ review và dễ hoàn tác.</p></div></details>
+<details><summary>Bạn gỡ merge conflict thế nào?</summary><div><p>Đọc <code>git status</code> xem file nào conflict; mở từng file, hiểu hai bên đều muốn gì rồi viết lại nội dung đúng, xoá các dấu đánh dấu; chạy test; <code>git add</code> và commit. Không chắc thì hỏi người viết bên kia. Hỏng thì <code>git merge --abort</code> làm lại.</p></div></details>
+<details><summary>Merge và rebase khác nhau thế nào?</summary><div><p>Merge giữ nguyên hai nhánh và tạo merge commit nối chúng. Rebase chép các commit của nhánh bạn lên đầu nhánh kia, lịch sử thành một đường thẳng nhưng các commit đó có hash mới. Không rebase những commit người khác đã dựa vào.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Vòng lặp: sửa, <code>git status</code> và <code>git diff</code>, <code>git add</code> đúng file, commit với thông điệp nói vì sao.</li>
+<li>Việc lớn làm trên nhánh riêng, xong thì merge; <code>.gitignore</code> tạo trước commit đầu tiên.</li>
+<li>Conflict là Git hỏi bạn chọn: sửa file thành nội dung đúng, xoá dấu đánh dấu, add và commit; hoặc <code>git merge --abort</code>.</li>
+</ol>
+</div>

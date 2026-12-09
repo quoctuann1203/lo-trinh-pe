@@ -1,0 +1,113 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Terminal là cửa sổ; bên trong chạy một <strong>shell</strong> (zsh trên macOS, bash trên phần lớn Linux). Shell đọc dòng bạn gõ, tìm chương trình tương ứng trong các thư mục liệt kê ở biến <code>PATH</code>, chạy nó thành process con, rồi chờ nó xong. Pipe <code>|</code> nối đầu ra của lệnh này thẳng vào đầu vào của lệnh kia.</p>
+<p>Hình dung tổng đài viên: bạn nói tên người cần gặp, tổng đài viên dò danh bạ (PATH) theo thứ tự, thấy ai trước thì nối máy người đó. Pipe là nối hai máy với nhau: người thứ nhất nói gì, người thứ hai nghe nấy.</p>
+</div>
+
+<h2>Vì sao cần dùng được terminal</h2>
+<p>Từ tuần 1 mọi việc đều qua terminal: chạy server, chạy test, cài gói, dùng Git, kết nối database, SSH vào server ở giai đoạn DevOps. Server trên mây không có giao diện chuột. Và nhiều việc làm bằng terminal nhanh hơn nhiều so với viết code: "có bao nhiêu học sinh lớp 9A trong file CSV này" là một dòng lệnh.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Shell</dt><dd>Chương trình đọc và chạy lệnh bạn gõ: zsh, bash.</dd>
+<dt>stdin, stdout, stderr</dt><dd>Ba "ống" mặc định của mọi process: đầu vào, đầu ra thường, đầu ra lỗi. Mặc định stdout và stderr hiện lên terminal.</dd>
+<dt>Pipe <code>|</code></dt><dd>Nối stdout của lệnh bên trái vào stdin của lệnh bên phải.</dd>
+<dt>Chuyển hướng <code>&gt;</code>, <code>&gt;&gt;</code></dt><dd>Ghi stdout vào file: <code>&gt;</code> ghi đè, <code>&gt;&gt;</code> ghi nối vào cuối. <code>2&gt;</code> chuyển hướng stderr.</dd>
+<dt>Biến môi trường</dt><dd>Cặp tên và giá trị mà process con nhận từ process cha: <code>PATH</code>, <code>HOME</code>, <code>DATABASE_URL</code>.</dd>
+<dt><code>PATH</code></dt><dd>Danh sách thư mục, ngăn bởi dấu <code>:</code>, nơi shell tìm chương trình khi bạn gõ tên lệnh.</dd>
+<dt><code>$?</code></dt><dd>Mã thoát của lệnh vừa chạy xong.</dd>
+</dl>
+
+<h2>Shell chạy một dòng lệnh thế nào</h2>
+<ol class="steps">
+<li><strong>Tách dòng</strong> thành tên lệnh và tham số, xử lý dấu nháy, biến (<code>$HOME</code>), ký tự đại diện (<code>*.csv</code>).</li>
+<li><strong>Tìm chương trình</strong>: lệnh có sẵn của shell như <code>cd</code> thì tự làm; còn lại thì dò từng thư mục trong <code>PATH</code> theo thứ tự, thấy file chạy được đầu tiên thì dùng. <code>which node</code> cho biết nó thấy ở đâu.</li>
+<li><strong>Nối ống</strong>: có <code>|</code> thì chạy các lệnh cùng lúc, nối stdout của lệnh trước vào stdin của lệnh sau; có <code>&gt;</code> thì mở file làm stdout.</li>
+<li><strong>Tạo process con</strong> với bản sao biến môi trường hiện tại cộng các biến đặt riêng cho lệnh này.</li>
+<li><strong>Chờ xong</strong>, lưu mã thoát vào <code>$?</code>, rồi in dấu nhắc mới.</li>
+</ol>
+<p><code>cd</code> phải là lệnh có sẵn của shell: một process con không đổi được cwd của process cha. Đó cũng là lý do script Node gọi <code>process.chdir()</code> không làm terminal của bạn đổi thư mục.</p>
+
+<h2>Bộ lệnh đủ dùng</h2>
+<div class="tbl"><table>
+<thead><tr><th>Việc</th><th>Lệnh</th></tr></thead>
+<tbody>
+<tr><td>Đang ở đâu, có gì</td><td><code>pwd</code>, <code>ls -la</code></td></tr>
+<tr><td>Di chuyển</td><td><code>cd thu-muc</code>, <code>cd ..</code>, <code>cd ~</code>, <code>cd -</code> (quay lại chỗ trước)</td></tr>
+<tr><td>Tạo, chép, đổi tên, xoá</td><td><code>mkdir -p a/b</code>, <code>cp</code>, <code>mv</code>, <code>rm</code> (không có thùng rác)</td></tr>
+<tr><td>Xem file</td><td><code>cat</code>, <code>head -n 5</code>, <code>tail -n 5</code>, <code>less</code></td></tr>
+<tr><td>Tìm</td><td><code>grep "9A" file</code>, <code>grep -rn "TODO" src</code></td></tr>
+<tr><td>Biến môi trường</td><td><code>echo $PATH</code>, <code>LOP=9A node a.mjs</code>, <code>export LOP=9A</code></td></tr>
+<tr><td>Process</td><td><code>Ctrl+C</code> dừng lệnh đang chạy, <code>lsof -i :3000</code> xem ai giữ cổng</td></tr>
+</tbody>
+</table></div>
+
+<h2>Làm thử: hỏi một file CSV bằng terminal</h2>
+<p>Tạo <code>hoc-sinh.csv</code>:</p>
+<pre><code>id,ten,lop
+1,An,9A
+2,Bình,9B
+3,Chi,9A
+4,Dũng,8A</code></pre>
+<p><strong>Kết quả mong đợi</strong>: trước khi chạy từng lệnh dưới đây, đoán nó in gì. Kết quả ghi ngay dưới mỗi lệnh.</p>
+<pre><code>grep -c 9A hoc-sinh.csv
+2
+
+tail -n +2 hoc-sinh.csv | cut -d, -f3 | sort | uniq
+8A
+9A
+9B
+
+grep 9A hoc-sinh.csv &gt; lop-9a.csv
+cat lop-9a.csv
+1,An,9A
+3,Chi,9A
+
+echo '5,Em,9A' &gt;&gt; lop-9a.csv
+grep -c . lop-9a.csv
+3
+
+LOP=9A node -e "console.log(process.env.LOP, process.env.KHONG_CO)"
+9A undefined
+
+echo "[$LOP]"
+[]</code></pre>
+<p>Đọc dòng pipe thứ hai từ trái sang: bỏ dòng tiêu đề, cắt lấy cột 3 theo dấu phẩy, sắp xếp, bỏ dòng trùng. Bốn chương trình nhỏ, mỗi cái làm một việc, nối thành một câu hỏi. Dòng cuối cho thấy <code>LOP=9A</code> đặt trước một lệnh chỉ có tác dụng cho đúng lệnh đó; muốn giữ cho cả phiên thì <code>export</code>.</p>
+
+<h2>Dùng trong hocphi</h2>
+<ul>
+<li><strong>Bí mật nằm trong biến môi trường</strong>, không nằm trong code: <code>DATABASE_URL</code> ở tuần 5 đọc bằng <code>process.env.DATABASE_URL</code>, file <code>.env</code> được nạp bằng <code>node --env-file=.env</code>.</li>
+<li><strong>"Cổng 3000 đang bận"</strong>: <code>lsof -i :3000</code> chỉ ra process nào giữ nó, rồi dừng process đó.</li>
+<li><strong>Script trong <code>package.json</code></strong> (<code>npm run dev</code>, <code>npm test</code>) chỉ là các dòng lệnh shell được đặt tên. <code>npm</code> thêm <code>node_modules/.bin</code> vào <code>PATH</code>, nên trong đó gọi được <code>vitest</code>, <code>tsc</code> mà không cần <code>npx</code>.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Gõ <code>node</code> là chạy Node mà tôi vừa cài."</span><span class="fix">Shell chạy cái node nó thấy đầu tiên trong PATH. Máy có nhiều bản thì kiểm bằng which node và node -v.</span></p>
+<p><span class="wrong">"<code>export</code> trong một terminal thì terminal khác cũng thấy."</span><span class="fix">Biến môi trường chỉ truyền từ cha sang con. Terminal khác là process khác; muốn mọi phiên đều có thì ghi vào ~/.zshrc.</span></p>
+<p><span class="wrong">"<code>rm</code> nhầm thì vào thùng rác lấy lại."</span><span class="fix">rm xoá thẳng, không qua thùng rác. Kiểm kỹ đường dẫn trước khi chạy, nhất là với -r.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>&gt;</code> và <code>&gt;&gt;</code> khác nhau thế nào?</summary><div><p><code>&gt;</code> tạo file mới hoặc ghi đè toàn bộ file cũ. <code>&gt;&gt;</code> ghi nối vào cuối file. Gõ nhầm <code>&gt;</code> là mất nội dung cũ.</p></div></details>
+<details><summary>Gõ <code>tsc</code> thì shell báo <code>command not found</code>, dù project đã cài typescript. Vì sao, và chạy thế nào?</summary><div><p>typescript được cài vào <code>node_modules/.bin</code> của project, thư mục đó không nằm trong <code>PATH</code>. Chạy bằng <code>npx tsc</code>, hoặc qua một script trong <code>package.json</code>.</p></div></details>
+<details><summary>Đếm số dòng chứa chữ "TODO" trong mọi file của thư mục <code>src</code>?</summary><div><p><code>grep -rn "TODO" src | wc -l</code>. <code>grep -r</code> tìm đệ quy trong thư mục, <code>wc -l</code> đếm số dòng nó in ra.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Biến môi trường là gì, vì sao dùng nó cho cấu hình?</summary><div><p>Là cặp tên và giá trị gắn với một process, truyền xuống process con. Dùng cho cấu hình vì cùng một bản code chạy được ở máy dev, staging, production chỉ bằng cách đổi biến, và bí mật như mật khẩu database không phải nằm trong mã nguồn.</p></div></details>
+<details><summary>Pipe hoạt động thế nào?</summary><div><p>Shell chạy các lệnh cùng lúc và nối stdout của lệnh trước vào stdin của lệnh sau. Dữ liệu chảy qua từng phần, không cần chờ lệnh trước chạy xong hay ghi ra file tạm.</p></div></details>
+<details><summary>stdout và stderr khác nhau thế nào? Vì sao cần hai cái?</summary><div><p>stdout cho kết quả, stderr cho lỗi và thông báo chẩn đoán. Tách ra để pipe hay chuyển hướng kết quả vào file mà thông báo lỗi vẫn hiện lên màn hình, không lẫn vào dữ liệu.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Shell tìm lệnh theo thứ tự các thư mục trong <code>PATH</code> và chạy nó thành process con.</li>
+<li>Pipe <code>|</code> nối stdout vào stdin; <code>&gt;</code> ghi đè file, <code>&gt;&gt;</code> ghi nối.</li>
+<li>Biến môi trường chỉ truyền từ cha xuống con; cấu hình và bí mật của hocphi nằm ở đó, không nằm trong code.</li>
+</ol>
+</div>

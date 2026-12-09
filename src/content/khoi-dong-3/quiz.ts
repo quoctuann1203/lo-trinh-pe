@@ -1,0 +1,312 @@
+import type { WeekQuiz } from '../types';
+
+export const quiz: WeekQuiz = {
+  'process-file': [
+    {
+      q: 'Đứng ở <code>k3</code>, chạy <code>node scripts/a.mjs</code>. Trong <code>a.mjs</code>, <code>readFileSync("ds.csv")</code> tìm file ở đâu?',
+      correct: '<code>k3/ds.csv</code>',
+      wrong: ['<code>k3/scripts/ds.csv</code>, cạnh file code', 'Thư mục cài đặt của Node', 'Thư mục home của người dùng'],
+      explain: 'Đường dẫn tương đối tính từ cwd của process, tức chỗ bạn đứng khi gõ lệnh. Muốn tính từ chỗ đặt file code thì dùng <code>path.join(import.meta.dirname, "ds.csv")</code>.',
+    },
+    {
+      q: '<code>node a.mjs 9A</code>: <code>process.argv.slice(2)</code> là gì?',
+      correct: '<code>["9A"]</code>',
+      wrong: ['<code>["a.mjs", "9A"]</code>', '<code>["node", "a.mjs", "9A"]</code>', '<code>"9A"</code> dạng chuỗi'],
+      explain: 'Hai phần tử đầu của <code>argv</code> là đường dẫn tới node và tới file. Tham số của bạn bắt đầu từ vị trí 2.',
+    },
+    {
+      q: 'Script gặp lỗi, in thông báo ra rồi kết thúc bình thường với mã thoát 0. Hậu quả?',
+      correct: 'CI và script gọi nó tưởng là thành công',
+      wrong: ['Không sao, vì thông báo lỗi đã in ra màn hình', 'Node tự đổi mã thoát thành 1 khi có in lỗi', 'Shell tự đọc thông báo và dừng các lệnh sau'],
+      explain: 'Các công cụ chỉ nhìn mã thoát. Lỗi thì phải thoát với mã khác 0, ví dụ <code>process.exitCode = 1</code>.',
+    },
+    {
+      q: 'Chạy cùng một script hai lần cùng lúc. Hai lần chạy dùng chung gì?',
+      correct: 'Không chung bộ nhớ: mỗi lần là một process riêng',
+      wrong: ['Chung mọi biến khai báo ở đầu file', 'Chung biến nhưng mỗi bên có hàm riêng', 'Chung bộ nhớ nếu cùng chạy từ một thư mục'],
+      explain: 'Mỗi process có không gian bộ nhớ riêng. Muốn chia sẻ thì qua file, database hay mạng.',
+    },
+    {
+      q: '<code>import.meta.dirname</code> cho bạn biết gì?',
+      correct: 'Thư mục chứa file code đang chạy',
+      wrong: ['Thư mục bạn đứng khi gõ lệnh, giống <code>process.cwd()</code>', 'Thư mục gốc của project, nơi có <code>package.json</code>', 'Thư mục cài đặt của Node trên máy'],
+      explain: 'Nó không đổi dù bạn chạy từ đâu, nên dùng để ghép đường dẫn tới file đặt cạnh code.',
+    },
+    {
+      q: 'Script chạy được trên máy bạn nhưng báo <code>ENOENT</code> khi chạy trong Docker. Nghi ngờ hợp lý nhất?',
+      correct: 'cwd trong container khác chỗ bạn hay đứng',
+      wrong: ['Docker không đọc được file CSV', 'Node trong Docker cấm dùng đường dẫn tương đối', 'File bị Docker mã hoá khi chép vào'],
+      explain: 'Đường dẫn tương đối phụ thuộc cwd. Ghép với <code>import.meta.dirname</code> hoặc đặt <code>WORKDIR</code> rõ ràng.',
+    },
+  ],
+  terminal: [
+    {
+      q: 'Gõ <code>node</code> thì shell tìm chương trình ở đâu?',
+      correct: 'Lần lượt trong các thư mục của biến <code>PATH</code>',
+      wrong: ['Trong thư mục hiện tại trước, rồi mới tới nơi khác', 'Trong thư mục <code>node_modules</code> của project', 'Ở bản Node được cài gần đây nhất trên máy'],
+      explain: 'Shell dò từng thư mục trong <code>PATH</code> theo thứ tự, thấy file chạy được đầu tiên thì dùng. <code>which node</code> cho biết nó thấy ở đâu.',
+    },
+    {
+      q: '<code>&gt;</code> và <code>&gt;&gt;</code> khác nhau thế nào?',
+      correct: '<code>&gt;</code> ghi đè file, <code>&gt;&gt;</code> ghi nối vào cuối',
+      wrong: ['<code>&gt;</code> ghi stdout, <code>&gt;&gt;</code> ghi stderr', '<code>&gt;&gt;</code> ghi đè file, <code>&gt;</code> ghi nối vào cuối', 'Giống nhau, <code>&gt;&gt;</code> chỉ là cách viết cũ'],
+      explain: 'Gõ nhầm <code>&gt;</code> là mất nội dung cũ của file. stderr chuyển hướng bằng <code>2&gt;</code>.',
+    },
+    {
+      q: '<code>LOP=9A node a.mjs</code> rồi gõ tiếp <code>echo $LOP</code>. In ra gì?',
+      correct: 'Dòng trống',
+      wrong: ['<code>9A</code>', '<code>$LOP</code>', 'Lỗi biến chưa khai báo'],
+      explain: 'Đặt biến trước một lệnh chỉ có tác dụng cho đúng lệnh đó. Muốn giữ cho cả phiên thì <code>export LOP=9A</code>.',
+    },
+    {
+      q: 'Pipe <code>|</code> làm gì?',
+      correct: 'Nối stdout của lệnh trái vào stdin của lệnh phải',
+      wrong: ['Chạy lệnh phải chỉ khi lệnh trái thành công', 'Ghi đầu ra của lệnh trái vào một file tạm', 'Chạy hai lệnh song song, không liên quan nhau'],
+      explain: 'Hai lệnh chạy cùng lúc, dữ liệu chảy thẳng từ lệnh này sang lệnh kia. "Chạy khi thành công" là <code>&amp;&amp;</code>.',
+    },
+    {
+      q: 'Project đã cài typescript, gõ <code>tsc</code> thì báo <code>command not found</code>. Vì sao?',
+      correct: '<code>node_modules/.bin</code> không nằm trong <code>PATH</code>',
+      wrong: ['typescript chỉ chạy được trong VS Code', 'Phải khởi động lại máy sau khi cài gói', 'tsc chỉ có trên Linux, không có trên macOS'],
+      explain: 'Gói cài cho project nằm trong <code>node_modules/.bin</code>. Chạy bằng <code>npx tsc</code> hoặc qua script trong <code>package.json</code>, nơi npm tự thêm thư mục đó vào <code>PATH</code>.',
+    },
+    {
+      q: 'Vì sao <code>cd</code> phải là lệnh có sẵn của shell, không phải một chương trình riêng?',
+      correct: 'Process con không đổi được cwd của process cha',
+      wrong: ['Vì <code>cd</code> cần quyền quản trị để chạy', 'Vì chương trình riêng chạy quá chậm', 'Vì macOS cấm tạo chương trình tên <code>cd</code>'],
+      explain: 'Một chương trình riêng sẽ chạy thành process con, đổi cwd của chính nó rồi thoát; shell vẫn đứng nguyên chỗ cũ.',
+    },
+  ],
+  'git-ben-trong': [
+    {
+      q: 'Một commit trong Git lưu gì?',
+      correct: 'Con trỏ tới ảnh chụp toàn bộ thư mục, và tới commit cha',
+      wrong: ['Danh sách dòng đã thêm và xoá so với commit trước', 'Bản sao nén của những file đã đổi trong lần đó', 'Chỉ thông điệp và tên tác giả, file nằm ở chỗ khác'],
+      explain: 'Commit trỏ tới một tree gốc là ảnh chụp đầy đủ. Diff được Git tính ra khi bạn hỏi, không được lưu.',
+    },
+    {
+      q: 'Hai máy khác nhau cùng tạo một file chứa đúng <code>An,9A</code> và một dấu xuống dòng. Hash của blob thế nào?',
+      correct: 'Giống hệt nhau',
+      wrong: ['Khác nhau vì khác máy', 'Khác nhau vì khác thời điểm tạo', 'Giống nhau chỉ khi cùng tên file'],
+      explain: 'Hash của blob chỉ tính từ nội dung. Tên file nằm trong tree; tác giả và thời gian nằm trong commit.',
+    },
+    {
+      q: 'Nhánh <code>main</code> thật ra là gì?',
+      correct: 'Một file nhỏ chứa hash của một commit',
+      wrong: ['Một bản sao đầy đủ của thư mục dự án', 'Một thư mục ẩn chứa mọi commit của nhánh', 'Một danh sách mọi commit thuộc nhánh đó'],
+      explain: 'Nằm ở <code>.git/refs/heads/main</code>, chứa 40 ký tự hash và một dấu xuống dòng. Tạo nhánh chỉ là tạo thêm một file như vậy.',
+    },
+    {
+      q: '"Detached HEAD" nghĩa là gì?',
+      correct: 'HEAD trỏ thẳng vào một commit thay vì vào nhánh',
+      wrong: ['Repo bị hỏng và đã mất kết nối với remote trên GitHub', 'Nhánh hiện tại đã bị xoá khỏi máy của bạn', 'Thư mục làm việc còn thay đổi chưa được commit'],
+      explain: 'Thường do checkout một hash. Commit mới tạo ở đó không nhánh nào trỏ tới; muốn giữ thì <code>git switch -c ten-nhanh</code>.',
+    },
+    {
+      q: 'Sửa thông điệp của một commit cũ thì hash của các commit sau nó thế nào?',
+      correct: 'Đổi hết, vì mỗi commit chứa hash của commit cha',
+      wrong: ['Giữ nguyên, chỉ commit được sửa đổi hash', 'Giữ nguyên vì thông điệp không tính vào hash', 'Chỉ commit ngay sau nó đổi hash'],
+      explain: 'Đổi thông điệp thì hash commit đó đổi. Commit con chứa hash cha nên đổi theo, dây chuyền tới commit mới nhất.',
+    },
+    {
+      q: 'Lỡ commit file <code>.env</code> có mật khẩu, commit sau đã xoá file. Mật khẩu an toàn chưa?',
+      correct: 'Chưa: blob cũ vẫn ở trong lịch sử, phải đổi mật khẩu',
+      wrong: ['Rồi, vì file không còn trong commit mới nhất của nhánh', 'Rồi, nếu đã thêm <code>.env</code> vào <code>.gitignore</code> ngay sau đó', 'Rồi, vì Git tự xoá blob không còn commit nào dùng'],
+      explain: 'Ai có lịch sử đều lấy lại được commit cũ. Coi như đã lộ: đổi mật khẩu trước, dọn lịch sử sau.',
+    },
+  ],
+  'git-hang-ngay': [
+    {
+      q: 'Staging area dùng để làm gì?',
+      correct: 'Chọn đúng những thay đổi sẽ vào commit kế tiếp',
+      wrong: ['Lưu bản sao dự phòng khi máy bị tắt đột ngột', 'Đồng bộ thay đổi lên GitHub trước khi commit', 'Chứa các file Git được lệnh bỏ qua'],
+      explain: 'Sửa nhiều thứ cùng lúc vẫn tách được thành nhiều commit nhỏ, mỗi commit một việc.',
+    },
+    {
+      q: 'Trong file đang conflict, phần giữa <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> và <code>=======</code> là gì?',
+      correct: 'Bản của nhánh bạn đang đứng',
+      wrong: ['Bản của nhánh đang được merge vào', 'Bản gốc trước khi hai nhánh tách ra', 'Phần Git đã tự gộp xong'],
+      explain: 'HEAD là nhánh hiện tại. Phần sau <code>=======</code> tới <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; ten-nhanh</code> là bản của nhánh kia.',
+    },
+    {
+      q: 'Đang conflict giữa chừng, muốn quay về như trước khi merge?',
+      correct: '<code>git merge --abort</code>',
+      wrong: ['<code>git commit</code> với mọi dấu conflict còn nguyên', 'Xoá thư mục <code>.git</code> rồi clone lại', '<code>git add .</code> rồi <code>git reset</code>'],
+      explain: '<code>--abort</code> đưa thư mục làm việc và nhánh về đúng trạng thái trước lệnh merge.',
+    },
+    {
+      q: '<code>.env</code> đã được commit từ trước. Thêm nó vào <code>.gitignore</code> thì sao?',
+      correct: 'Git vẫn theo dõi nó; phải <code>git rm --cached .env</code>',
+      wrong: ['Git tự xoá nó khỏi mọi commit cũ trong lịch sử', 'Git ngừng theo dõi và xoá luôn file khỏi ổ đĩa của bạn', 'Không thêm được, Git báo lỗi trùng với file đã có'],
+      explain: '<code>.gitignore</code> chỉ chặn file chưa được theo dõi. Và bí mật đã commit thì coi như đã lộ.',
+    },
+    {
+      q: 'Thông điệp commit nào tốt nhất?',
+      correct: 'Không tính học phí cho buổi giáo viên nghỉ',
+      wrong: ['fix bug', 'update', 'sửa file hoc-phi.ts'],
+      explain: 'Đọc log là biết commit làm gì và vì sao, không phải mở diff. Tên file thì diff đã cho biết.',
+    },
+    {
+      q: 'Merge và rebase khác nhau ở đâu?',
+      correct: 'Merge thêm commit nối hai nhánh; rebase chép commit sang hash mới',
+      wrong: [
+        'Merge chỉ dùng cho nhánh cục bộ, rebase chỉ dùng cho nhánh trên GitHub',
+        'Rebase giữ nguyên hash của mọi commit, merge thì đổi hash tất cả',
+        'Merge xoá nhánh được gộp, rebase giữ lại nhánh đó cho lần sau',
+      ],
+      explain: 'Rebase cho lịch sử thẳng nhưng tạo commit mới; vì vậy không rebase commit người khác đã dựa vào.',
+    },
+  ],
+  'go-url': [
+    {
+      q: 'Thứ tự đúng của bốn chặng khi mở <code>https://hocphi.vn</code>?',
+      correct: 'DNS, TCP, TLS, HTTP',
+      wrong: ['TCP, DNS, HTTP, TLS', 'HTTP, DNS, TLS, TCP', 'TLS, DNS, TCP, HTTP'],
+      explain: 'Phải có IP (DNS) mới mở được kết nối (TCP), có kết nối mới mã hoá được (TLS), rồi mới gửi request (HTTP) qua kết nối đã mã hoá.',
+    },
+    {
+      q: '<code>fetch("http://localhost:3000")</code> báo <code>ECONNREFUSED</code>. Nghĩa là gì?',
+      correct: 'Không có process nào nghe ở cổng 3000',
+      wrong: ['Server chạy nhưng code bị lỗi, trả về 500', 'Tên miền <code>localhost</code> không tra được DNS', 'Chứng chỉ TLS của server đã hết hạn'],
+      explain: 'Tới được máy nhưng không ai nhận kết nối ở cổng đó. Lỗi code thì server vẫn trả response, thường là 500.',
+    },
+    {
+      q: 'Phần sau dấu <code>#</code> trong URL có được gửi lên server không?',
+      correct: 'Không, nó chỉ ở trình duyệt',
+      wrong: ['Có, nằm trong đường dẫn của request', 'Có, trong một header riêng', 'Chỉ khi dùng HTTPS'],
+      explain: 'Fragment dùng cho trình duyệt, ví dụ cuộn tới một mục. Nó không nằm trong request HTTP.',
+    },
+    {
+      q: '<code>new URL("https://hocphi.vn/api").port</code> là gì?',
+      correct: '<code>""</code> (chuỗi rỗng)',
+      wrong: ['<code>"443"</code>', '<code>443</code>', '<code>undefined</code>'],
+      explain: 'URL không ghi cổng khi nó trùng cổng mặc định của giao thức, nên trả chuỗi rỗng. Cổng thật dùng để kết nối vẫn là 443.',
+    },
+    {
+      q: 'Vì sao không nên tự nối chuỗi để tạo query như <code>"?q=" + ten</code>?',
+      correct: 'Dấu cách, <code>&amp;</code>, chữ có dấu phải được mã hoá',
+      wrong: ['Nối chuỗi chạy chậm hơn đáng kể', 'Trình duyệt cấm URL có dấu hỏi', 'Query chỉ được chứa chữ số'],
+      explain: 'Tên "Bình &amp; An" nối thẳng vào sẽ bị cắt ở dấu <code>&amp;</code>. <code>searchParams.set</code> mã hoá đúng mọi ký tự.',
+    },
+    {
+      q: 'HTTPS che được gì khỏi người nghe lén trên đường truyền?',
+      correct: 'Đường dẫn, header và nội dung',
+      wrong: ['Cả địa chỉ IP của server bạn kết nối tới', 'Mọi thứ, kể cả tên miền và IP đích', 'Chỉ mật khẩu, còn lại vẫn đọc được'],
+      explain: 'Sau khi bắt tay TLS, mọi byte của request và response được mã hoá. IP đích luôn thấy được, tên miền thường lộ qua DNS và lúc bắt tay.',
+    },
+  ],
+  'client-server': [
+    {
+      q: 'Server thật ra là gì?',
+      correct: 'Một process nghe một cổng và trả lời request',
+      wrong: ['Một máy tính đặc biệt chỉ dùng để chạy web', 'Một thư viện như Hono hay Express', 'Một dịch vụ do nhà cung cấp mạng cấp cho bạn'],
+      explain: 'Máy của bạn đang chạy cùng lúc nhiều server (dev server, database), mỗi cái một cổng.',
+    },
+    {
+      q: 'Mở server thứ hai trên cổng mà server đầu đang giữ thì sao?',
+      correct: 'Lỗi <code>EADDRINUSE</code>',
+      wrong: ['Hai server chia nhau xử lý request', 'Server mới thay thế server cũ', 'Server mới tự chọn cổng kế tiếp'],
+      explain: 'Một cổng chỉ một process giữ được. Tìm process đang giữ bằng <code>lsof -i :cong</code>.',
+    },
+    {
+      q: '<code>res.end(hocSinh)</code> với <code>hocSinh</code> là một mảng object. Đúng hay sai?',
+      correct: 'Sai: body phải là chuỗi hay byte, cần <code>JSON.stringify</code>',
+      wrong: ['Đúng, Node tự đổi mảng thành JSON', 'Đúng, nếu đã đặt <code>Content-Type</code> là JSON', 'Đúng, nhưng chỉ với mảng có dưới 100 phần tử'],
+      explain: 'Module http không tự serialize. Framework như Hono có <code>c.json()</code> làm việc đó cho bạn.',
+    },
+    {
+      q: 'Hàm xử lý quên gọi <code>res.end()</code> ở một nhánh. Client gặp gì?',
+      correct: 'Chờ mãi tới khi hết thời gian chờ',
+      wrong: ['Nhận response rỗng với status 200', 'Nhận lỗi 500 ngay lập tức', 'Nhận lại request của chính mình'],
+      explain: 'Response chưa kết thúc thì client không biết đã xong. Mọi nhánh, kể cả nhánh lỗi, phải kết thúc response.',
+    },
+    {
+      q: 'Sửa code server xong mà gọi API vẫn thấy hành vi cũ. Vì sao?',
+      correct: 'Process đang chạy giữ code cũ trong bộ nhớ',
+      wrong: ['Trình duyệt luôn lưu đệm mọi response JSON', 'Node chỉ đọc lại file sau 24 giờ', 'File chưa được commit vào Git'],
+      explain: 'Phải khởi động lại process, hoặc chạy với <code>node --watch</code> để nó tự khởi động lại khi file đổi.',
+    },
+    {
+      q: 'Framework như Hono làm thay bạn những gì so với <code>node:http</code>?',
+      correct: 'Định tuyến, đọc body, trả JSON kèm đúng header',
+      wrong: ['Mở cổng mà không cần process nào chạy', 'Tự kiểm mọi dữ liệu đầu vào mà không cần schema', 'Chạy code nhanh hơn vì không dùng event loop'],
+      explain: 'Bên dưới vẫn là server HTTP của Node, một process, một cổng. Framework bỏ bớt phần lặp lại.',
+    },
+  ],
+  'json-qua-mang': [
+    {
+      q: 'Server trả <code>{ hanDong: new Date(...) }</code> bằng JSON. Client nhận <code>hanDong</code> là gì?',
+      correct: 'Chuỗi dạng ISO',
+      wrong: ['Một object <code>Date</code>', 'Số mili-giây từ 1970', '<code>null</code>'],
+      explain: '<code>Date</code> được <code>toJSON()</code> thành chuỗi ISO. Phía nhận phải tự dựng lại <code>Date</code> nếu cần.',
+    },
+    {
+      q: '<code>JSON.stringify({ a: undefined, b: null })</code> ra gì?',
+      correct: '<code>{"b":null}</code>',
+      wrong: ['<code>{"a":undefined,"b":null}</code>', '<code>{"a":null,"b":null}</code>', '<code>{}</code>'],
+      explain: 'Thuộc tính có giá trị <code>undefined</code> bị bỏ hẳn. <code>null</code> là giá trị hợp lệ của JSON nên được giữ.',
+    },
+    {
+      q: '<code>JSON.stringify({ id: 9007199254740993n })</code> thì sao?',
+      correct: 'Ném <code>TypeError</code>',
+      wrong: ['Ra <code>{"id":9007199254740993}</code>', 'Ra <code>{"id":"9007199254740993"}</code>', 'Ra <code>{}</code>'],
+      explain: 'JSON không có kiểu BigInt. Id 64 bit thường được gửi dạng chuỗi.',
+    },
+    {
+      q: '"Việt" dài 4 ký tự. Gửi qua mạng bằng UTF-8 tốn bao nhiêu byte?',
+      correct: '6',
+      wrong: ['4', '8', '16'],
+      explain: '"V", "i", "t" mỗi chữ 1 byte, "ệ" tốn 3 byte. Giới hạn kích thước body phải tính bằng byte.',
+    },
+    {
+      q: 'Client gửi body JSON hỏng (dấu phẩy thừa). Server nên trả gì?',
+      correct: '400, vì lỗi nằm ở request',
+      wrong: ['500, vì server không parse được', '200 kèm body rỗng cho an toàn', '404, vì không tìm thấy dữ liệu'],
+      explain: 'Bắt <code>SyntaxError</code> khi parse body và trả 400 kèm mã lỗi như <code>INVALID_JSON</code>. 500 là cho lỗi của server.',
+    },
+    {
+      q: '<code>JSON.parse("{\'id\': 1}")</code> (khoá trong nháy đơn) thì sao?',
+      correct: 'Ném <code>SyntaxError</code>',
+      wrong: ['Ra <code>{ id: 1 }</code>', 'Ra <code>{ "\'id\'": 1 }</code>', 'Ra <code>null</code>'],
+      explain: 'JSON chặt hơn cú pháp object của JavaScript: khoá và chuỗi bắt buộc dùng nháy kép.',
+    },
+  ],
+  'go-loi': [
+    {
+      q: 'Trong stack trace của Node, dòng nào là nơi lỗi bị ném?',
+      correct: 'Dòng trên cùng, ngay dưới thông báo lỗi',
+      wrong: ['Dòng cuối cùng, nơi chương trình bắt đầu chạy', 'Dòng có chữ <code>node:internal</code> đầu tiên tính từ trên', 'Dòng có số dòng lớn nhất trong cả stack'],
+      explain: 'Đọc từ trên xuống: trên cùng là nơi lỗi xảy ra, các dòng dưới là những hàm đã gọi dẫn tới đó.',
+    },
+    {
+      q: '<code>Cannot read properties of null (reading "ten")</code> nói gì?',
+      correct: 'Code đọc <code>.ten</code> từ một giá trị đang là <code>null</code>',
+      wrong: ['Thuộc tính <code>ten</code> của object đó đang có giá trị <code>null</code>', 'Biến tên <code>ten</code> chưa được khai báo ở đâu cả', 'Hàm <code>ten()</code> chạy xong và trả về <code>null</code>'],
+      explain: 'Thứ đứng trước <code>.ten</code> là null. Tìm vì sao nó là null, ví dụ <code>hd.hocSinh</code> không có.',
+    },
+    {
+      q: 'Bước đầu tiên khi nhận một báo lỗi?',
+      correct: 'Tái hiện được lỗi một cách chắc chắn',
+      wrong: ['Sửa ngay chỗ nghi ngờ nhất rồi chạy lại', 'Thêm <code>try/catch</code> quanh đoạn code liên quan', 'Cập nhật mọi thư viện lên bản mới nhất'],
+      explain: 'Chưa tái hiện được thì không biết sửa đã đúng chưa. Bước tái hiện sau đó thành test.',
+    },
+    {
+      q: 'Thêm <code>?.</code> vào <code>hd.hocSinh?.ten</code> để hết lỗi. Đánh giá?',
+      correct: 'Có thể chỉ giấu lỗi, phải hỏi vì sao <code>hocSinh</code> là null',
+      wrong: ['Luôn là cách sửa đúng cho mọi lỗi đọc thuộc tính của null', 'Sai cú pháp, <code>?.</code> không dùng được khi đọc thuộc tính lồng nhau', 'Làm chương trình chạy chậm hơn đáng kể ở mọi lần gọi'],
+      explain: 'Nếu hoá đơn không bao giờ được thiếu học sinh, nguyên nhân thật nằm ở dữ liệu, ví dụ thiếu ràng buộc khoá ngoại.',
+    },
+    {
+      q: 'Breakpoint cho bạn làm được gì mà console.log khó làm?',
+      correct: 'Dừng đúng lúc và xem mọi biến, mọi tầng call stack',
+      wrong: ['Chạy chương trình nhanh hơn trong lúc đang gỡ lỗi', 'Tự động tìm và sửa dòng đang gây ra lỗi cho bạn', 'Ghi log lỗi lên server production để xem lại sau'],
+      explain: 'Không phải sửa code rồi chạy lại cho mỗi biến muốn xem. Khung Call Stack cho xem biến của từng hàm đang dở.',
+    },
+    {
+      q: 'Lỗi mới xuất hiện sau 30 commit. <code>git bisect</code> cần khoảng bao nhiêu lần kiểm?',
+      correct: 'Khoảng 5',
+      wrong: ['30', '15', '1'],
+      explain: 'Mỗi lần kiểm loại một nửa số commit: 30, 15, 8, 4, 2, 1. Khoảng log₂(30) ≈ 5 lần.',
+    },
+  ],
+};

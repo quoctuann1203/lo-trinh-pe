@@ -1,0 +1,109 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p>Qua mạng không có object, chỉ có <strong>chuỗi byte</strong>. Gửi đi là <strong>serialize</strong>: biến object thành chuỗi JSON, rồi thành byte theo UTF-8. Nhận về là <strong>deserialize</strong>: làm ngược lại. JSON chỉ biết sáu loại giá trị (object, mảng, chuỗi, số, true/false, null), nên mọi thứ khác bị đổi dạng hoặc mất trên đường đi.</p>
+<p>Hình dung chuyển đồ đạc của trường qua bưu điện: phải tháo bàn ghế thành tấm phẳng, đóng thùng, dán nhãn. Bên kia lắp lại theo nhãn. Đồ nào không tháo được thành tấm phẳng thì không gửi được, hoặc tới nơi chỉ còn tờ ghi chú.</p>
+</div>
+
+<h2>Vì sao phải hiểu dữ liệu qua mạng</h2>
+<p>Bug kiểu này xuất hiện ngay khi frontend và backend nói chuyện với nhau:</p>
+<pre><code>// Server gửi
+return c.json({ hanDong: new Date('2026-12-10') });
+
+// Client nhận
+const { hanDong } = await res.json();
+hanDong.getDate();   // TypeError: hanDong.getDate is not a function</code></pre>
+<p>Ở server, <code>hanDong</code> là <code>Date</code>. Qua mạng nó thành chuỗi <code>"2026-12-10T00:00:00.000Z"</code>, và phía nhận nhận đúng một chuỗi. TypeScript ở client có khai <code>hanDong: Date</code> cũng không đổi được gì, vì như K2 đã nói, kiểu bị xoá khi chạy.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>JSON</dt><dd>Định dạng văn bản cho dữ liệu: object <code>{}</code>, mảng <code>[]</code>, chuỗi trong nháy kép, số, <code>true</code>, <code>false</code>, <code>null</code>. Không có ngày, không có <code>undefined</code>, không có comment.</dd>
+<dt>Serialize</dt><dd>Biến giá trị trong bộ nhớ thành chuỗi hay byte để gửi đi hoặc lưu: <code>JSON.stringify</code>.</dd>
+<dt>Deserialize (parse)</dt><dd>Làm ngược lại: <code>JSON.parse</code>, <code>res.json()</code>.</dd>
+<dt>UTF-8</dt><dd>Cách mã hoá chữ thành byte. Chữ Latin cơ bản tốn 1 byte, chữ có dấu tiếng Việt thường tốn 2 tới 3 byte.</dd>
+<dt><code>Content-Length</code></dt><dd>Header nói body dài bao nhiêu <strong>byte</strong>, không phải bao nhiêu ký tự.</dd>
+<dt>Reviver</dt><dd>Hàm tuỳ chọn truyền cho <code>JSON.parse</code>, được gọi với từng cặp khoá và giá trị để đổi chúng lúc đọc.</dd>
+</dl>
+
+<h2>Một object đi qua mạng thế nào</h2>
+<ol class="steps">
+<li><strong><code>JSON.stringify(obj)</code></strong>: đi qua từng thuộc tính. <code>Date</code> gọi <code>toJSON()</code> thành chuỗi ISO. <code>undefined</code> và hàm bị bỏ. <code>NaN</code>, <code>Infinity</code> thành <code>null</code>. <code>Map</code>, <code>Set</code> thành <code>{}</code>. <code>BigInt</code> ném lỗi.</li>
+<li><strong>Mã hoá UTF-8</strong>: chuỗi thành byte. Đây là thứ thật sự đi trên dây.</li>
+<li><strong>Đặt header</strong>: <code>Content-Type: application/json; charset=utf-8</code> và độ dài tính bằng byte.</li>
+<li><strong>Phía nhận đọc byte</strong>, giải mã UTF-8 thành chuỗi, <code>JSON.parse</code> thành object mới. Đây là một bản sao hoàn toàn mới, không liên quan gì tới object bên gửi.</li>
+<li><strong>Kiểm và dựng lại kiểu</strong>: chuỗi ngày thành <code>Date</code> nếu cần, kiểm hình dạng bằng zod. Đây là "cửa vào" mà K2 đã nói.</li>
+</ol>
+
+<h2>Làm thử: thứ gì sống sót qua JSON</h2>
+<p>Tạo <code>json.mjs</code>, đoán từng dòng, rồi chạy <code>node json.mjs</code>.</p>
+<pre><code>const hoaDon = {
+  id: 7,
+  soTien: 800000,
+  daDongLuc: new Date('2026-12-05T02:15:00Z'),
+  ghiChu: undefined,
+  giam: NaN,
+  hocSinh: new Map([[1, 'An']]),
+};
+const chuoi = JSON.stringify(hoaDon);
+console.log(chuoi);
+
+const quay = JSON.parse(chuoi);
+console.log(typeof quay.daDongLuc, 'ghiChu' in quay, quay.giam);
+
+try { JSON.stringify({ id: 9007199254740993n }); } catch (e) { console.log(e.name); }
+try { JSON.parse("{'id': 1}"); } catch (e) { console.log(e.name); }
+
+const coNgay = JSON.parse(chuoi, (k, v) =&gt; (k === 'daDongLuc' ? new Date(v) : v));
+console.log(coNgay.daDongLuc instanceof Date);
+
+console.log('Việt'.length, Buffer.byteLength('Việt'), new TextEncoder().encode('Việt').length);
+console.log(JSON.stringify({ ten: 'An' }, null, 2));</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>{"id":7,"soTien":800000,"daDongLuc":"2026-12-05T02:15:00.000Z","giam":null,"hocSinh":{}}
+string false null
+TypeError
+SyntaxError
+true
+4 6 6
+{
+  "ten": "An"
+}</code></pre>
+<p>Bốn thứ đổi dạng chỉ trong một object: ngày thành chuỗi, <code>ghiChu</code> biến mất, <code>NaN</code> thành <code>null</code>, Map thành <code>{}</code>. JSON không chấp nhận nháy đơn. Và "Việt" là 4 ký tự nhưng 6 byte, vì chữ "ệ" tốn 3 byte trong UTF-8: đếm độ dài để giới hạn kích thước request phải đếm byte.</p>
+
+<h2>Dùng trong hocphi</h2>
+<ul>
+<li><strong>Ngày giờ</strong> đi qua API dạng chuỗi ISO có <code>Z</code> (đúng quy tắc ở K1). Phía nhận đổi lại bằng <code>new Date()</code> hoặc để zod làm với <code>z.coerce.date()</code>.</li>
+<li><strong>Tiền</strong> là số nguyên đồng nên đi qua JSON an toàn. Id kiểu <code>bigint</code> của PostgreSQL thì gửi dạng chuỗi, vì JSON không chở được <code>BigInt</code> và số lớn hơn 2<sup>53</sup> sẽ mất chính xác.</li>
+<li><strong>Body hỏng</strong> (<code>JSON.parse</code> ném <code>SyntaxError</code>) phải trả 400, không để thành 500. Đó là bài <code>INVALID_JSON</code> ở tuần 2.</li>
+<li><strong>Muốn gửi Map</strong> thì đổi sang object hay mảng trước: <code>Object.fromEntries(map)</code>.</li>
+</ul>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Server gửi Date thì client nhận Date."</span><span class="fix">Client nhận chuỗi ISO. Phải tự dựng lại Date ở phía nhận.</span></p>
+<p><span class="wrong">"JSON là cú pháp object của JavaScript."</span><span class="fix">JSON chặt hơn: khoá và chuỗi bắt buộc nháy kép, không có undefined, không comment, không dấu phẩy thừa.</span></p>
+<p><span class="wrong">"Chuỗi 1.000 ký tự thì body 1.000 byte."</span><span class="fix">Chữ có dấu tốn 2 tới 3 byte. Giới hạn kích thước phải tính bằng byte.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary><code>JSON.stringify({ a: undefined, b: null })</code> ra gì?</summary><div><p><code>{"b":null}</code>. Thuộc tính có giá trị <code>undefined</code> bị bỏ hẳn; <code>null</code> thì được giữ.</p></div></details>
+<details><summary>Vì sao <code>JSON.parse(JSON.stringify(x))</code> không phải cách sao chép an toàn?</summary><div><p>Nó làm mất mọi thứ JSON không chở được: Date thành chuỗi, undefined và hàm biến mất, Map và Set thành <code>{}</code>, BigInt ném lỗi. K1 đã khuyên dùng <code>structuredClone</code>.</p></div></details>
+<details><summary>Client gửi body <code>{"soBuoi": 8,}</code> (dấu phẩy thừa). Server nên trả gì?</summary><div><p>400, kèm lỗi kiểu <code>INVALID_JSON</code>. Đó là lỗi của client, không phải lỗi server; bắt <code>SyntaxError</code> khi parse body và đổi thành 400.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Serialization là gì? Vì sao cần?</summary><div><p>Là biến dữ liệu trong bộ nhớ thành dạng tuần tự (chuỗi, byte) để gửi qua mạng hay ghi xuống đĩa; deserialize là dựng lại. Cần vì hai process, hai máy không chia sẻ bộ nhớ, chỉ trao đổi được byte. JSON là định dạng phổ biến nhất cho API web.</p></div></details>
+<details><summary>Bạn gửi ngày giờ và số tiền qua API JSON thế nào?</summary><div><p>Ngày giờ dạng chuỗi ISO 8601 theo UTC; phía nhận parse và kiểm lại. Tiền dạng số nguyên của đơn vị nhỏ nhất; số rất lớn hay id 64 bit thì dạng chuỗi để không mất chính xác.</p></div></details>
+<details><summary>Những giá trị JavaScript nào không đi qua JSON nguyên vẹn?</summary><div><p><code>Date</code> (thành chuỗi), <code>undefined</code> và hàm (bị bỏ), <code>NaN</code> và <code>Infinity</code> (thành null), <code>Map</code> và <code>Set</code> (thành object rỗng), <code>BigInt</code> (ném TypeError), và instance của class (mất prototype, thành object thường).</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Qua mạng chỉ có byte: stringify thành JSON, mã hoá UTF-8; bên nhận làm ngược lại và được một bản sao mới.</li>
+<li>JSON chỉ có sáu loại giá trị: Date thành chuỗi, undefined biến mất, NaN thành null, Map thành <code>{}</code>, BigInt ném lỗi.</li>
+<li>Dữ liệu nhận về phải parse an toàn (body hỏng trả 400), dựng lại kiểu như Date, và kiểm hình dạng.</li>
+</ol>
+</div>

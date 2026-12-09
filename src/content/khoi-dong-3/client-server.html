@@ -1,0 +1,113 @@
+<div class="tldr">
+<p class="tldr-label">Trong một câu</p>
+<p><strong>Server</strong> là một process mở một cổng và chờ kết nối; <strong>client</strong> là bên mở kết nối và gửi request. Với mỗi request, server đọc method, đường dẫn, header, body, rồi viết lại status, header, body. Framework như Hono không làm gì khác, nó chỉ làm phần đọc, so đường dẫn và viết trả lời gọn hơn.</p>
+<p>Hình dung quầy thu học phí của trường: một cô thu ngân (process) ngồi ở quầy số 3 (cổng). Phụ huynh (client) đến đúng quầy, đưa phiếu yêu cầu (request); cô đọc phiếu, tra sổ, đưa lại biên nhận (response). Quầy không mở thì phụ huynh đến nơi cũng không ai tiếp.</p>
+</div>
+
+<h2>Vì sao tự viết server không dùng framework một lần</h2>
+<p>Ở tuần 1 bạn sẽ viết <code>app.get('/books/:id', (c) =&gt; c.json(...))</code> bằng Hono. Dòng đó gọn tới mức che hết những gì đang diễn ra: ai mở cổng, đường dẫn được so thế nào, header <code>Content-Type</code> từ đâu ra, vì sao body phải là chuỗi. Viết bằng <code>node:http</code> một lần, bạn thấy từng mảnh; sau đó dùng framework là chọn bỏ bớt việc lặp lại, không phải dùng một hộp đen.</p>
+
+<h2>Từ khoá cần biết</h2>
+<dl class="terms">
+<dt>Server</dt><dd>Process nghe một cổng và trả lời request. Một máy chạy được nhiều server, mỗi cái một cổng.</dd>
+<dt>Client</dt><dd>Bên gửi request: trình duyệt, <code>curl</code>, <code>fetch</code> trong code, ứng dụng điện thoại.</dd>
+<dt><code>listen</code></dt><dd>Lệnh server dùng để giữ một cổng và bắt đầu nhận kết nối.</dd>
+<dt>Request</dt><dd>Gồm method (<code>GET</code>, <code>POST</code>...), đường dẫn, header, và body (có thể rỗng).</dd>
+<dt>Response</dt><dd>Gồm status (200, 404...), header (như <code>Content-Type</code>), và body.</dd>
+<dt><code>Content-Type</code></dt><dd>Header nói body là loại gì: <code>application/json</code>, <code>text/html</code>. Client dựa vào nó để đọc body.</dd>
+<dt><code>EADDRINUSE</code></dt><dd>Lỗi khi <code>listen</code> một cổng mà process khác đang giữ.</dd>
+</dl>
+
+<h2>Server xử lý một request thế nào</h2>
+<ol class="steps">
+<li><strong>Khởi động</strong>: process gọi <code>listen(4321)</code>. Hệ điều hành ghi nhận: kết nối tới cổng 4321 thì giao cho process này.</li>
+<li><strong>Có kết nối</strong>: Node đọc phần đầu của request (dòng đầu và các header) rồi gọi hàm xử lý của bạn với hai object <code>req</code> và <code>res</code>.</li>
+<li><strong>Bạn quyết định</strong> theo <code>req.method</code> và <code>req.url</code>: đây là "định tuyến", việc mà framework làm thay bạn bằng <code>app.get('/duong-dan')</code>.</li>
+<li><strong>Bạn viết response</strong>: <code>res.writeHead(status, headers)</code>, rồi <code>res.end(body)</code>. Body phải là chuỗi hay byte, nên object phải <code>JSON.stringify</code> trước.</li>
+<li><strong>Request tiếp theo</strong> đi qua đúng hàm đó. Hàm chạy nhanh và không chặn event loop thì cùng lúc phục vụ được rất nhiều client (bài event loop ở tuần 1).</li>
+</ol>
+
+<h2>Làm thử: server và client trong cùng một file</h2>
+<p>Tạo <code>server.mjs</code>. File này dựng server, tự gọi nó bằng <code>fetch</code>, thử mở server thứ hai trên cùng cổng, rồi đóng lại. Đoán thứ tự các dòng in ra, rồi chạy <code>node server.mjs</code>.</p>
+<pre><code>import http from 'node:http';
+
+const hocSinh = [{ id: 1, ten: 'An' }, { id: 2, ten: 'Bình' }];
+
+const server = http.createServer((req, res) =&gt; {
+  console.log('server nhận:', req.method, req.url);
+  if (req.method === 'GET' &amp;&amp; req.url === '/hoc-sinh') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(hocSinh));
+    return;
+  }
+  res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify({ error: 'NOT_FOUND' }));
+});
+
+server.listen(4321, async () =&gt; {
+  console.log('đang nghe cổng', server.address().port);
+
+  const r1 = await fetch('http://localhost:4321/hoc-sinh');
+  console.log(r1.status, r1.headers.get('content-type'), await r1.json());
+
+  const r2 = await fetch('http://localhost:4321/khong-co');
+  console.log(r2.status, await r2.text());
+
+  const thu = http.createServer();
+  thu.on('error', (e) =&gt; console.log('server thứ hai:', e.code));
+  thu.listen(4321, () =&gt; {});
+  setTimeout(() =&gt; server.close(() =&gt; console.log('đã đóng')), 100);
+});</code></pre>
+<p><strong>Kết quả mong đợi:</strong></p>
+<pre><code>đang nghe cổng 4321
+server nhận: GET /hoc-sinh
+200 application/json; charset=utf-8 [ { id: 1, ten: 'An' }, { id: 2, ten: 'Bình' } ]
+server nhận: GET /khong-co
+404 {"error":"NOT_FOUND"}
+server thứ hai: EADDRINUSE
+đã đóng</code></pre>
+<p>"server nhận" luôn in trước kết quả của <code>fetch</code> tương ứng: client gửi, server xử lý, rồi client mới nhận được. <code>r1.json()</code> đọc được vì server khai <code>Content-Type</code> là JSON và body đúng là chuỗi JSON. Server thứ hai không giữ được cổng đã có chủ.</p>
+<p>Bài tập tiếp: bỏ phần tự gọi, để server chạy, rồi ở terminal khác chạy <code>curl -i http://localhost:4321/hoc-sinh</code>. Tham số <code>-i</code> in cả dòng status và header. Thêm route <code>GET /hoc-sinh/1</code> trả đúng một học sinh, và trả 404 khi id không có.</p>
+
+<h2>Dùng trong hocphi</h2>
+<p>So cùng một route bằng <code>node:http</code> và bằng Hono ở tuần 1:</p>
+<pre><code>// node:http: tự so method, tự cắt đường dẫn, tự đặt header, tự stringify
+if (req.method === 'GET' &amp;&amp; req.url === '/hoc-sinh') {
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(hocSinh));
+}
+
+// Hono: cùng việc đó
+app.get('/hoc-sinh', (c) =&gt; c.json(hocSinh));</code></pre>
+<p>Framework còn lo thêm những thứ bạn sẽ phải tự viết nếu không có nó: lấy tham số từ đường dẫn như <code>/hoc-sinh/:id</code>, đọc body JSON, middleware, xử lý lỗi chung. Nhưng bên dưới vẫn là một process, một cổng, và hàm xử lý chạy cho mỗi request.</p>
+
+<h2>Bút đỏ: những câu nghe đúng mà sai</h2>
+<div class="redpen">
+<p><span class="wrong">"Server là một máy tính riêng."</span><span class="fix">Server là một process nghe một cổng. Máy bạn đang chạy cùng lúc dev server, database, và cả trình duyệt làm client.</span></p>
+<p><span class="wrong">"<code>res.end(hocSinh)</code> là gửi được mảng về."</span><span class="fix">Body phải là chuỗi hay byte. Phải JSON.stringify và đặt Content-Type là application/json.</span></p>
+<p><span class="wrong">"Đổi code xong là server tự chạy bản mới."</span><span class="fix">Process đang chạy giữ code cũ trong bộ nhớ. Phải khởi động lại, hoặc dùng node --watch để nó tự khởi động lại.</span></p>
+</div>
+
+<h2>Tự kiểm tra</h2>
+<p>Tự trả lời trước, rồi mới bấm mở đáp án.</p>
+<div class="qa">
+<details><summary>Chạy <code>node server.mjs</code> thì báo <code>EADDRINUSE</code>. Nghĩa là gì, xử lý thế nào?</summary><div><p>Đã có process khác giữ cổng đó, thường là chính server của bạn chạy từ lần trước chưa tắt. Tìm bằng <code>lsof -i :4321</code> rồi dừng nó, hoặc đổi cổng.</p></div></details>
+<details><summary>Quên đặt <code>Content-Type</code> mà vẫn gửi chuỗi JSON thì client bị gì?</summary><div><p>Body vẫn tới, nhưng client không biết đó là JSON. <code>fetch</code> vẫn gọi được <code>.json()</code> nếu chuỗi hợp lệ; còn trình duyệt, thư viện và công cụ khác có thể coi nó là văn bản thường. Luôn khai đúng <code>Content-Type</code>.</p></div></details>
+<details><summary>Trong hàm xử lý, quên gọi <code>res.end()</code> thì sao?</summary><div><p>Client chờ mãi vì response chưa kết thúc, tới khi hết thời gian chờ. Mọi nhánh của hàm xử lý phải kết thúc response, kể cả nhánh lỗi.</p></div></details>
+</div>
+
+<h2>Câu hỏi phỏng vấn</h2>
+<div class="qa">
+<details><summary>Một HTTP request và response gồm những phần nào?</summary><div><p>Request: method, đường dẫn (kèm query), phiên bản HTTP, các header, và body tuỳ chọn. Response: status code, các header, và body. Header như <code>Content-Type</code> mô tả body; <code>Host</code> cho server biết client muốn tên miền nào.</p></div></details>
+<details><summary>Web framework làm gì cho bạn so với module http có sẵn?</summary><div><p>Định tuyến theo method và đường dẫn có tham số, đọc và parse body, middleware cho việc dùng chung như xác thực và log, xử lý lỗi tập trung, và các hàm tiện như trả JSON kèm đúng header. Bên dưới vẫn là server HTTP của nền tảng.</p></div></details>
+<details><summary>Vì sao một server Node cần được khởi động lại sau khi đổi code?</summary><div><p>Code đã được nạp vào bộ nhớ của process khi khởi động; đổi file trên đĩa không đổi gì trong process đang chạy. Môi trường dev dùng watch mode để tự khởi động lại; production thì deploy bản mới và thay process cũ.</p></div></details>
+</div>
+
+<div class="recap">
+<p class="tldr-label">Nhớ 3 ý</p>
+<ol>
+<li>Server là một process <code>listen</code> một cổng; một cổng chỉ một process giữ được.</li>
+<li>Mỗi request: đọc method, đường dẫn, header, body; viết status, <code>Content-Type</code>, body là chuỗi, và luôn <code>end</code>.</li>
+<li>Framework như Hono làm gọn định tuyến, đọc body, trả JSON; bên dưới vẫn đúng những bước đó.</li>
+</ol>
+</div>
